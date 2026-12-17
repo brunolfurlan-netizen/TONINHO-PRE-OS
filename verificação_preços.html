@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Checagem de Preços</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @media (max-width: 767px) {
+            input[type="text"],
+            input[type="number"],
+            input[type="date"],
+            input[type="search"],
+            select {
+                font-size: 16px !important;
+            }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% {
+                box-shadow: 0 0 25px rgba(16, 185, 129, 0.35), 0 10px 30px rgba(15, 23, 42, 0.4);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 45px rgba(52, 211, 153, 0.65), 0 15px 35px rgba(15, 23, 42, 0.5);
+                transform: scale(1.03);
+            }
+        }
+
+        @keyframes floatLogo {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .splash-logo-card {
+            animation: pulseGlow 2.6s infinite ease-in-out, floatLogo 3.2s infinite ease-in-out;
+        }
+
+        .splash-exit {
+            opacity: 0;
+            transform: scale(1.04);
+            pointer-events: none;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- SPLASH SCREEN -->
+    <div id="splash-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center p-6 transition-all duration-500 ease-out">
+        <div class="relative z-10 flex flex-col items-center max-w-sm w-full text-center">
+            <div class="splash-logo-card w-32 h-32 sm:w-36 sm:h-36 rounded-3xl bg-white/95 p-4 flex items-center justify-center border border-white/20 mb-7 overflow-hidden">
+                <img id="splash-logo-img" src="logo.png" alt="Logo da Loja" class="w-full h-full object-contain">
+                <div id="splash-logo-fallback" class="hidden flex-col items-center justify-center text-emerald-600">
+                    <i class="fa-solid fa-tags text-4xl mb-1"></i>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Preços</span>
+                </div>
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-1.5">
+                Checagem de Preços
+            </h1>
+            <p id="splash-status-text" class="text-sm text-emerald-200/80 font-medium mb-6">
+                Conectando ao banco de dados...
+            </p>
+
+            <div class="w-full max-w-[240px] h-2 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-slate-700/60">
+                <div id="splash-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 rounded-full transition-all duration-300 ease-out" style="width: 20%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificações (Toast) -->
+    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MODAL DE IMPORTAÇÃO CSV (SHARPSIS) -->
+    <div id="csv-import-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 border border-slate-200 my-auto">
+            <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg shrink-0">
+                        <i class="fa-solid fa-file-csv"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Importar CSV (SharpSis)</h3>
+                        <p class="text-xs text-slate-500">Importa descrições completas, códigos, marcas e preços direto no Firebase.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeCsvImportModal()" class="w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">1. Selecione o arquivo .CSV exportado do SharpSis</label>
+                    <input type="file" id="csv-file-input" accept=".csv,text/csv" onchange="handleCsvFileSelected(event)"
+                        class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                    <p id="csv-file-summary" class="text-xs text-slate-400 mt-1">Nenhum arquivo carregado ainda.</p>
+                </div>
+
+                <div id="csv-mapping-section" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">2. Confirme ou ajuste as colunas</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Nome / Descrição do Produto *</label>
+                                <select id="csv-col-name" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Código / Referência</label>
+                                <select id="csv-col-code" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Marca / Fabricante</label>
+                                <select id="csv-col-brand" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Qtd. em Estoque / Saldo</label>
+                                <select id="csv-col-stock" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Preço de Venda</label>
+                                <select id="csv-col-price" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Marca Padrão (se não houver coluna)</label>
+                                <input type="text" id="csv-default-brand" value="Geral SharpSis" class="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs sm:text-sm text-slate-700">
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input type="checkbox" id="csv-zero-stock" class="w-4 h-4 rounded accent-teal-600">
+                            <span>Zerar saldo de estoque na importação</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input type="checkbox" id="csv-update-existing" checked class="w-4 h-4 rounded accent-teal-600">
+                            <span>Atualizar produtos já existentes pelo código sem apagar a Qtd. da Seção</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Pré-visualização (primeiras 4 linhas)</label>
+                        <div id="csv-preview-box" class="bg-slate-900 text-slate-200 rounded-xl p-3 text-xs font-mono space-y-1 break-words"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2.5">
+                <button type="button" onclick="closeCsvImportModal()" class="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" id="csv-confirm-import-btn" onclick="executeCsvImport()" disabled
+                    class="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:pointer-events-none shadow-sm transition-colors cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Importar e Salvar no Firebase
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CABEÇALHO -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="w-16 h-14 sm:w-24 sm:h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 p-1 shadow-inner">
+                        <img id="header-logo-img" src="logo.png" alt="Logo da Loja" class="w-full h-full object-contain">
+                        <div id="header-logo-fallback" class="hidden text-center text-emerald-600">
+                            <i class="fa-solid fa-tags text-xl"></i>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="store-name" value="Estoque Toninho"
+                                class="text-lg sm:text-2xl font-extrabold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-emerald-600 focus:outline-none py-0.5 w-full sm:w-72"
+                                placeholder="Nome da sua Loja">
+                            <i class="fa-solid fa-pen text-slate-400 text-xs shrink-0 pointer-events-none"></i>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1 text-xs sm:text-sm text-slate-500">
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                <i class="fa-solid fa-tags"></i> Módulo de Checagem de Preços
+                            </span>
+                            <span id="firebase-status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                Conectando...
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                    <button type="button" onclick="openCsvImportModal()" class="flex-1 lg:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer">
+                        <i class="fa-solid fa-file-csv text-base"></i>
+                        <span>Importar CSV (SharpSis)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base">
+                            <i class="fa-solid fa-dollar-sign"></i>
+                        </span>
+                        Consulta e Cadastro de Preços
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                        Pesquise pelo <strong>código</strong> ou pelo <strong>nome</strong> do produto. Todas as descrições aparecem completas, sem corte.
+                    </p>
+                </div>
+                <button type="button" onclick="clearPriceFilters()" class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 flex items-center justify-center gap-1.5 self-start sm:self-auto cursor-pointer">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Limpar Busca</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-4">
+                <div>
+                    <label for="price-check-code" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        <i class="fa-solid fa-barcode text-blue-600 mr-1"></i> Checar por Código do Produto
+                    </label>
+                    <div class="relative">
+                        <input type="search" id="price-check-code"
+                            oninput="filterPriceCheckerDOM()"
+                            placeholder="Digite o código ou referência..."
+                            class="w-full min-h-[46px] pl-10 pr-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono text-slate-900">
+                        <i class="fa-solid fa-barcode text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="price-check-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        <i class="fa-solid fa-magnifying-glass text-emerald-600 mr-1"></i> Checar por Nome do Produto
+                    </label>
+                    <div class="relative">
+                        <input type="search" id="price-check-name"
+                            oninput="filterPriceCheckerDOM()"
+                            placeholder="Digite o nome do produto ou marca..."
+                            class="w-full min-h-[46px] pl-10 pr-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-slate-900 font-medium">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div id="price-spotlight-box" class="mt-4 hidden"></div>
+        </div>
+
+        <div id="price-checker-results"></div>
+    </main>
+
+    <!-- RODAPÉ -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 text-center sm:text-left">
+            <p>Checagem de Preços • Sincronizado com Firebase.</p>
+            <p id="price-summary-footer" class="font-semibold text-slate-700"></p>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBSqfhOCIolYcv1cDjQ_Lkcb-wSJEBPT6c",
+            authDomain: "estoque-toninho.firebaseapp.com",
+            databaseURL: "https://estoque-toninho-default-rtdb.firebaseio.com",
+            projectId: "estoque-toninho",
+            storageBucket: "estoque-toninho.firebasestorage.app",
+            messagingSenderId: "275351012958",
+            appId: "1:275351012958:web:3a7f6101ce0ee69ef456cf",
+            measurementId: "G-BYFNCQGN8B"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const estoqueRef = ref(db, 'sistema_estoque_v1');
+        const LOCAL_CACHE_KEY = 'estoque_toninho_precos_cache_v1';
+
+        let appState = {
+            storeName: 'Estoque Toninho',
+            countDate: new Date().toISOString().split('T')[0],
+            brands: []
+        };
+
+        let parsedCsvData = { headers: [], rows: [] };
+        let saveDebounceTimer = null;
+        let isInitialLoadDone = false;
+        let isLocalWriting = false;
+
+        function normalizeBrandsList(rawBrands) {
+            const arr = Array.isArray(rawBrands) ? rawBrands : (rawBrands ? Object.values(rawBrands) : []);
+            return arr.map(b => {
+                const brandName = b.name || 'Sem Nome';
+                const rawItems = Array.isArray(b.items) ? b.items : (b.items ? Object.values(b.items) : []);
+                const items = rawItems.map(item => ({
+                    id: item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                    name: item.name || '',
+                    code: item.code || '',
+                    brandName: item.brandName || brandName,
+                    sectionQty: Number(item.sectionQty) || 0,
+                    stockQty: Number(item.stockQty) || 0,
+                    price: item.price !== undefined && item.price !== null && item.price !== '' ? Number(item.price) : 0
+                }));
+                return {
+                    id: b.id || ('brand_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                    name: brandName,
+                    items
+                };
+            });
+        }
+
+        function setupLogosAndSplash() {
+            const splashImg = document.getElementById('splash-logo-img');
+            const splashFallback = document.getElementById('splash-logo-fallback');
+            const headerImg = document.getElementById('header-logo-img');
+            const headerFallback = document.getElementById('header-logo-fallback');
+
+            splashImg.onerror = function() {
+                if (!this.dataset.triedJpg) {
+                    this.dataset.triedJpg = 'true';
+                    this.src = 'logo.jpg';
+                } else {
+                    this.classList.add('hidden');
+                    splashFallback.classList.remove('hidden');
+                    splashFallback.classList.add('flex');
+                }
+            };
+
+            headerImg.onerror = function() {
+                if (!this.dataset.triedJpg) {
+                    this.dataset.triedJpg = 'true';
+                    this.src = 'logo.jpg';
+                } else {
+                    this.classList.add('hidden');
+                    headerFallback.classList.remove('hidden');
+                }
+            };
+        }
+
+        function hideSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            const progress = document.getElementById('splash-progress-bar');
+            const statusText = document.getElementById('splash-status-text');
+            if (!splash || splash.dataset.hidden === 'true') return;
+            splash.dataset.hidden = 'true';
+            if (progress) progress.style.width = '100%';
+            if (statusText) statusText.textContent = 'Tudo pronto!';
+            setTimeout(() => {
+                splash.classList.add('splash-exit');
+                setTimeout(() => { splash.style.display = 'none'; }, 500);
+            }, 250);
+        }
+
+        function updateFirebaseStatus(state) {
+            const el = document.getElementById('firebase-status');
+            if (!el) return;
+            if (state === 'connected') {
+                el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Salvo na Nuvem';
+            } else if (state === 'saving') {
+                el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200';
+                el.innerHTML = '<i class="fa-solid fa-rotate fa-spin text-[10px]"></i> Salvando...';
+            } else {
+                el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Modo Offline';
+            }
+        }
+
+        function persistCache() {
+            try {
+                localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
+                    storeName: appState.storeName,
+                    countDate: appState.countDate,
+                    brands: appState.brands
+                }));
+            } catch (e) {}
+        }
+
+        function saveStateToFirebase() {
+            updateFirebaseStatus('saving');
+            persistCache();
+            updateFooter();
+
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(() => {
+                isLocalWriting = true;
+                const payload = {
+                    storeName: appState.storeName || 'Estoque Toninho',
+                    countDate: appState.countDate || new Date().toISOString().split('T')[0],
+                    brands: appState.brands.map(b => ({
+                        id: b.id,
+                        name: b.name,
+                        items: b.items.map(item => ({
+                            id: item.id,
+                            name: item.name || '',
+                            code: item.code || '',
+                            brandName: item.brandName || b.name,
+                            sectionQty: Number(item.sectionQty) || 0,
+                            stockQty: Number(item.stockQty) || 0,
+                            price: Number(item.price) || 0
+                        }))
+                    }))
+                };
+
+                set(estoqueRef, payload)
+                    .then(() => {
+                        updateFirebaseStatus('connected');
+                        setTimeout(() => { isLocalWriting = false; }, 250);
+                    })
+                    .catch((err) => {
+                        console.error(err);
+                        updateFirebaseStatus('offline');
+                        isLocalWriting = false;
+                    });
+            }, 800);
+        }
+
+        function initFirebase() {
+            const progress = document.getElementById('splash-progress-bar');
+            if (progress) progress.style.width = '55%';
+
+            const fallbackTimer = setTimeout(() => {
+                if (!isInitialLoadDone) {
+                    const cached = localStorage.getItem(LOCAL_CACHE_KEY);
+                    if (cached) {
+                        const parsed = JSON.parse(cached);
+                        appState.storeName = parsed.storeName || 'Estoque Toninho';
+                        appState.countDate = parsed.countDate || new Date().toISOString().split('T')[0];
+                        appState.brands = normalizeBrandsList(parsed.brands);
+                    }
+                    syncStoreNameInput();
+                    renderPriceChecker();
+                    updateFooter();
+                    updateFirebaseStatus('offline');
+                    isInitialLoadDone = true;
+                    hideSplashScreen();
+                }
+            }, 3500);
+
+            onValue(estoqueRef, (snapshot) => {
+                clearTimeout(fallbackTimer);
+                const data = snapshot.val();
+
+                if (isLocalWriting && isInitialLoadDone) {
+                    updateFirebaseStatus('connected');
+                    return;
+                }
+
+                if (data) {
+                    appState.storeName = data.storeName || 'Estoque Toninho';
+                    appState.countDate = data.countDate || new Date().toISOString().split('T')[0];
+                    appState.brands = normalizeBrandsList(data.brands);
+                    persistCache();
+                }
+
+                syncStoreNameInput();
+                renderPriceChecker();
+                updateFooter();
+                updateFirebaseStatus('connected');
+
+                if (!isInitialLoadDone) {
+                    isInitialLoadDone = true;
+                    hideSplashScreen();
+                }
+            }, (err) => {
+                clearTimeout(fallbackTimer);
+                console.error(err);
+                updateFirebaseStatus('offline');
+                if (!isInitialLoadDone) {
+                    isInitialLoadDone = true;
+                    hideSplashScreen();
+                }
+            });
+        }
+
+        function syncStoreNameInput() {
+            const input = document.getElementById('store-name');
+            if (input && document.activeElement !== input) {
+                input.value = appState.storeName || 'Estoque Toninho';
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupLogosAndSplash();
+            document.getElementById('store-name').addEventListener('input', (e) => {
+                appState.storeName = e.target.value;
+                saveStateToFirebase();
+            });
+            initFirebase();
+        });
+
+        // =========================================================================
+        // IMPORTAÇÃO CSV (SHARPSIS)
+        // =========================================================================
+        window.openCsvImportModal = function() {
+            const modal = document.getElementById('csv-import-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeCsvImportModal = function() {
+            const modal = document.getElementById('csv-import-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function detectCsvDelimiter(text) {
+            const firstLines = text.split(/\r?\n/).filter(l => l.trim() !== '').slice(0, 5).join('\n');
+            return ((firstLines.match(/;/g) || []).length >= (firstLines.match(/,/g) || []).length) ? ';' : ',';
+        }
+
+        function parseCsvLine(line, delimiter) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === delimiter && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        function parseCsvText(text) {
+            const cleanText = text.replace(/^\uFEFF/, '');
+            const lines = cleanText.split(/\r?\n/).filter(l => l.trim() !== '');
+            if (lines.length === 0) return { headers: [], rows: [] };
+
+            const delimiter = detectCsvDelimiter(cleanText);
+            const firstRow = parseCsvLine(lines[0], delimiter);
+            const looksLikeHeader = firstRow.some(cell =>
+                /nome|descr|prod|cod|ref|marca|fabr|estoq|saldo|qtd|quant|preco|preço|valor/i.test(cell)
+            );
+
+            const headers = looksLikeHeader
+                ? firstRow.map((h, idx) => h || `Coluna ${idx + 1}`)
+                : firstRow.map((_, idx) => `Coluna ${idx + 1}`);
+            const dataLines = looksLikeHeader ? lines.slice(1) : lines;
+
+            const rows = dataLines.map(line => {
+                const cells = parseCsvLine(line, delimiter);
+                const obj = {};
+                headers.forEach((h, idx) => {
+                    obj[h] = cells[idx] !== undefined ? cells[idx] : '';
+                });
+                return obj;
+            }).filter(r => Object.values(r).some(v => String(v).trim() !== ''));
+
+            return { headers, rows };
+        }
+
+        function findMatchingHeaderIndex(headers, patterns) {
+            for (const pat of patterns) {
+                const idx = headers.findIndex(h => pat.test(h.toLowerCase()));
+                if (idx !== -1) return idx;
+            }
+            return -1;
+        }
+
+        window.handleCsvFileSelected = function(event) {
+            const file = event.target.files[0];
+            const summaryEl = document.getElementById('csv-file-summary');
+            const mappingSec = document.getElementById('csv-mapping-section');
+            const confirmBtn = document.getElementById('csv-confirm-import-btn');
+
+            if (!file) {
+                summaryEl.textContent = 'Nenhum arquivo carregado ainda.';
+                mappingSec.classList.add('hidden');
+                confirmBtn.disabled = true;
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const buffer = e.target.result;
+                let text = '';
+                try {
+                    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+                } catch (_) {
+                    text = new TextDecoder('windows-1252').decode(buffer);
+                }
+
+                parsedCsvData = parseCsvText(text);
+                if (!parsedCsvData.rows.length) {
+                    summaryEl.textContent = 'Arquivo vazio ou sem linhas válidas.';
+                    mappingSec.classList.add('hidden');
+                    confirmBtn.disabled = true;
+                    return;
+                }
+
+                summaryEl.textContent = `Arquivo "${file.name}" carregado • ${parsedCsvData.rows.length} linha(s) detectada(s).`;
+                populateCsvColumnSelects(parsedCsvData.headers);
+                renderCsvPreview();
+                mappingSec.classList.remove('hidden');
+                confirmBtn.disabled = false;
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        function populateCsvColumnSelects(headers) {
+            const buildOptions = (includeNone = false) => {
+                const base = includeNone ? `<option value="-1">-- Nenhuma / Usar Marca Padrão --</option>` : '';
+                return base + headers.map((h, i) => `<option value="${i}">${escapeHtml(h)}</option>`).join('');
+            };
+
+            const nameSel = document.getElementById('csv-col-name');
+            const codeSel = document.getElementById('csv-col-code');
+            const brandSel = document.getElementById('csv-col-brand');
+            const stockSel = document.getElementById('csv-col-stock');
+            const priceSel = document.getElementById('csv-col-price');
+
+            nameSel.innerHTML = buildOptions(false);
+            codeSel.innerHTML = buildOptions(true);
+            brandSel.innerHTML = buildOptions(true);
+            stockSel.innerHTML = buildOptions(true);
+            priceSel.innerHTML = buildOptions(true);
+
+            const nameIdx = findMatchingHeaderIndex(headers, [/descr/, /nome/, /prod/, /item/]);
+            const codeIdx = findMatchingHeaderIndex(headers, [/cod/, /cód/, /ref/, /sku/, /ean/, /bar/]);
+            const brandIdx = findMatchingHeaderIndex(headers, [/marca/, /fabr/, /grife/, /linh/]);
+            const stockIdx = findMatchingHeaderIndex(headers, [/estoq/, /saldo/, /qtd/, /quant/]);
+            const priceIdx = findMatchingHeaderIndex(headers, [/preç/, /prec/, /valor/, /venda/, /vlr/]);
+
+            nameSel.value = nameIdx !== -1 ? String(nameIdx) : '0';
+            codeSel.value = codeIdx !== -1 ? String(codeIdx) : '-1';
+            brandSel.value = brandIdx !== -1 ? String(brandIdx) : '-1';
+            stockSel.value = stockIdx !== -1 ? String(stockIdx) : '-1';
+            priceSel.value = priceIdx !== -1 ? String(priceIdx) : '-1';
+        }
+
+        function renderCsvPreview() {
+            const box = document.getElementById('csv-preview-box');
+            const sample = parsedCsvData.rows.slice(0, 4);
+            box.innerHTML = sample.map((row, idx) => {
+                const vals = parsedCsvData.headers.map(h => `${h}: ${row[h] || '-'}`).join(' | ');
+                return `<div class="text-slate-300 break-words"><span class="text-teal-400 font-bold">#${idx + 1}</span> ${escapeHtml(vals)}</div>`;
+            }).join('');
+        }
+
+        function parseBrazilianNumber(raw) {
+            if (raw === undefined || raw === null) return 0;
+            let s = String(raw).trim().replace(/[R$\s]/g, '');
+            if (!s) return 0;
+            if (s.includes(',')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            }
+            const num = parseFloat(s);
+            return isNaN(num) ? 0 : num;
+        }
+
+        window.executeCsvImport = function() {
+            if (!parsedCsvData.rows.length) return;
+
+            const nameColIdx = parseInt(document.getElementById('csv-col-name').value, 10);
+            const codeColIdx = parseInt(document.getElementById('csv-col-code').value, 10);
+            const brandColIdx = parseInt(document.getElementById('csv-col-brand').value, 10);
+            const stockColIdx = parseInt(document.getElementById('csv-col-stock').value, 10);
+            const priceColIdx = parseInt(document.getElementById('csv-col-price').value, 10);
+            const defaultBrand = (document.getElementById('csv-default-brand').value || 'Geral SharpSis').trim();
+            const zeroStock = document.getElementById('csv-zero-stock').checked;
+            const updateExisting = document.getElementById('csv-update-existing').checked;
+
+            const headers = parsedCsvData.headers;
+            let importedCount = 0;
+            let updatedCount = 0;
+
+            const brandMap = new Map();
+            const codeMap = new Map();
+            appState.brands.forEach(b => {
+                brandMap.set(b.name.toLowerCase(), b);
+                b.items.forEach(it => {
+                    if (it.code) codeMap.set(it.code.trim().toLowerCase(), it);
+                });
+            });
+
+            parsedCsvData.rows.forEach((row) => {
+                const prodName = nameColIdx >= 0 ? String(row[headers[nameColIdx]] || '').trim() : '';
+                const prodCode = codeColIdx >= 0 ? String(row[headers[codeColIdx]] || '').trim() : '';
+                const rawBrand = brandColIdx >= 0 ? String(row[headers[brandColIdx]] || '').trim() : '';
+                const brandName = rawBrand || defaultBrand;
+
+                if (!prodName && !prodCode) return;
+
+                const rawStock = zeroStock ? 0 : (stockColIdx >= 0 ? Math.max(0, Math.round(parseBrazilianNumber(row[headers[stockColIdx]]))) : 0);
+                const rawPrice = priceColIdx >= 0 ? Math.max(0, Number(parseBrazilianNumber(row[headers[priceColIdx]]).toFixed(2))) : null;
+
+                const bKey = brandName.toLowerCase();
+                let brand = brandMap.get(bKey);
+                if (!brand) {
+                    brand = {
+                        id: 'brand_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+                        name: brandName,
+                        items: []
+                    };
+                    appState.brands.push(brand);
+                    brandMap.set(bKey, brand);
+                }
+
+                const codeKey = prodCode ? prodCode.toLowerCase() : '';
+                const existingItem = updateExisting && codeKey ? codeMap.get(codeKey) : null;
+
+                if (existingItem) {
+                    if (prodName) existingItem.name = prodName;
+                    existingItem.brandName = brandName;
+                    existingItem.stockQty = rawStock;
+                    if (rawPrice !== null && rawPrice > 0) existingItem.price = rawPrice;
+                    updatedCount++;
+                } else {
+                    const newItem = {
+                        id: 'item_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+                        name: prodName || prodCode,
+                        code: prodCode,
+                        brandName: brandName,
+                        sectionQty: 0,
+                        stockQty: rawStock,
+                        price: rawPrice !== null ? rawPrice : 0
+                    };
+                    brand.items.push(newItem);
+                    if (codeKey) codeMap.set(codeKey, newItem);
+                    importedCount++;
+                }
+            });
+
+            saveStateToFirebase();
+            renderPriceChecker();
+            closeCsvImportModal();
+            document.getElementById('csv-file-input').value = '';
+            document.getElementById('csv-mapping-section').classList.add('hidden');
+            document.getElementById('csv-confirm-import-btn').disabled = true;
+            document.getElementById('csv-file-summary').textContent = 'Nenhum arquivo carregado ainda.';
+
+            showToast(`CSV importado: ${importedCount} novo(s), ${updatedCount} atualizado(s)!`, 'success');
+        };
+
+        // =========================================================================
+        // CHECAGEM DE PREÇOS (DESCRIÇÕES COMPLETAS SEM CORTE)
+        // =========================================================================
+        function getAllFlatProducts() {
+            const list = [];
+            appState.brands.forEach(brand => {
+                brand.items.forEach(item => {
+                    list.push({
+                        brandId: brand.id,
+                        tabBrandName: brand.name,
+                        item
+                    });
+                });
+            });
+            return list;
+        }
+
+        function formatBRL(val) {
+            return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        window.clearPriceFilters = function() {
+            document.getElementById('price-check-code').value = '';
+            document.getElementById('price-check-name').value = '';
+            filterPriceCheckerDOM();
+        };
+
+        window.updateProductPrice = function(brandId, itemId, rawValue) {
+            const brand = appState.brands.find(b => b.id === brandId);
+            if (!brand) return;
+            const item = brand.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            const cleaned = String(rawValue).replace(',', '.');
+            const num = parseFloat(cleaned);
+            item.price = isNaN(num) || num < 0 ? 0 : Number(num.toFixed(2));
+
+            const formatted = formatBRL(item.price);
+            const els = document.querySelectorAll(`[data-price-formatted="${itemId}"]`);
+            for (let i = 0; i < els.length; i++) {
+                els[i].textContent = formatted;
+            }
+
+            saveStateToFirebase();
+        };
+
+        window.filterPriceCheckerDOM = function() {
+            const spotlightBox = document.getElementById('price-spotlight-box');
+            if (!spotlightBox) return;
+
+            const codeQuery = (document.getElementById('price-check-code')?.value || '').trim().toLowerCase();
+            const nameQuery = (document.getElementById('price-check-name')?.value || '').trim().toLowerCase();
+
+            const allProducts = getAllFlatProducts();
+            const matchingIds = new Set();
+            let firstMatch = null;
+
+            for (let i = 0; i < allProducts.length; i++) {
+                const entry = allProducts[i];
+                const { tabBrandName, item } = entry;
+                const itemCode = (item.code || '').toLowerCase();
+                const itemName = (item.name || '').toLowerCase();
+                const itemBrand = (item.brandName || tabBrandName || '').toLowerCase();
+
+                const matchesCode = !codeQuery || itemCode.includes(codeQuery);
+                const matchesName = !nameQuery || itemName.includes(nameQuery) || itemBrand.includes(nameQuery);
+                if (matchesCode && matchesName) {
+                    matchingIds.add(item.id);
+                    if (!firstMatch) firstMatch = entry;
+                }
+            }
+
+            const rows = document.querySelectorAll('[data-price-row-id]');
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const id = row.getAttribute('data-price-row-id');
+                row.classList.toggle('hidden', !matchingIds.has(id));
+            }
+
+            if ((codeQuery || nameQuery) && firstMatch) {
+                const top = firstMatch;
+                const displayBrand = top.item.brandName || top.tabBrandName;
+                spotlightBox.classList.remove('hidden');
+                spotlightBox.innerHTML = `
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                <i class="fa-solid fa-circle-check mr-1"></i> ${matchingIds.size} ${matchingIds.size === 1 ? 'produto encontrado' : 'produtos encontrados'} — Destaque
+                            </span>
+                            <div class="text-lg font-extrabold text-slate-900 whitespace-normal break-words">${escapeHtml(top.item.name || '(Sem nome)')}</div>
+                            <div class="text-xs text-slate-600 flex flex-wrap gap-3">
+                                <span><strong>Código:</strong> <span class="font-mono">${escapeHtml(top.item.code || '-')}</span></span>
+                                <span><strong>Marca:</strong> ${escapeHtml(displayBrand)}</span>
+                                <span><strong>Qtd. Total:</strong> ${(Number(top.item.sectionQty) || 0) + (Number(top.item.stockQty) || 0)}</span>
+                            </div>
+                        </div>
+                        <div class="text-left sm:text-right bg-white px-4 py-2.5 rounded-xl border border-emerald-200 shrink-0">
+                            <div class="text-[11px] font-bold uppercase text-slate-400">Preço Atual</div>
+                            <div data-price-formatted="${top.item.id}" class="text-2xl font-black text-emerald-700">${formatBRL(top.item.price)}</div>
+                        </div>
+                    </div>
+                `;
+            } else if ((codeQuery || nameQuery) && matchingIds.size === 0) {
+                spotlightBox.classList.remove('hidden');
+                spotlightBox.innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-800 flex items-center gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                        <span>Nenhum produto encontrado para essa pesquisa de código/nome.</span>
+                    </div>
+                `;
+            } else {
+                spotlightBox.classList.add('hidden');
+                spotlightBox.innerHTML = '';
+            }
+        };
+
+        window.renderPriceChecker = function() {
+            const resultsContainer = document.getElementById('price-checker-results');
+            if (!resultsContainer) return;
+
+            const allProducts = getAllFlatProducts();
+            if (allProducts.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-sm">
+                        Nenhum produto disponível. Importe um arquivo CSV do SharpSis acima para começar.
+                    </div>
+                `;
+                filterPriceCheckerDOM();
+                updateFooter();
+                return;
+            }
+
+            resultsContainer.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <!-- VISÃO MOBILE: descrições completas em várias linhas -->
+                    <div class="block md:hidden p-3 space-y-2.5 bg-slate-50/40">
+                        ${allProducts.map(({ brandId, tabBrandName, item }) => {
+                            const displayBrand = item.brandName || tabBrandName;
+                            return `
+                            <div data-price-row-id="${item.id}" class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-slate-900 whitespace-normal break-words leading-snug">${escapeHtml(item.name || '(Sem nome)')}</div>
+                                        <div class="text-xs text-slate-500 flex flex-wrap gap-2 mt-1">
+                                            <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(item.code || 'Sem código')}</span>
+                                            <span class="text-blue-700 font-semibold whitespace-normal break-words">${escapeHtml(displayBrand)}</span>
+                                        </div>
+                                    </div>
+                                    <span data-price-formatted="${item.id}" class="text-base font-extrabold text-emerald-700 shrink-0">
+                                        ${formatBRL(item.price)}
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                                    <label class="text-xs font-semibold text-slate-500 shrink-0">Preço (R$):</label>
+                                    <input type="number" step="0.01" min="0" inputmode="decimal"
+                                        data-item-price="${item.id}"
+                                        value="${Number(item.price) || 0}"
+                                        oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
+                                        onfocus="this.select()"
+                                        class="w-full min-h-[40px] px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-bold text-slate-900">
+                                </div>
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- VISÃO DESKTOP: descrição com quebra de linha completa -->
+                    <div class="hidden md:block overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100/80 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+                                    <th class="py-3.5 px-4 w-32">Código</th>
+                                    <th class="py-3.5 px-4 min-w-[280px]">Descrição Completa do Produto</th>
+                                    <th class="py-3.5 px-4 w-44">Marca</th>
+                                    <th class="py-3.5 px-4 text-center w-24">Qtd. Total</th>
+                                    <th class="py-3.5 px-4 w-40">Preço (R$)</th>
+                                    <th class="py-3.5 px-4 text-right w-36">Preço Formatado</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                ${allProducts.map(({ brandId, tabBrandName, item }) => {
+                                    const displayBrand = item.brandName || tabBrandName;
+                                    const totalQty = (Number(item.sectionQty) || 0) + (Number(item.stockQty) || 0);
+                                    return `
+                                    <tr data-price-row-id="${item.id}" class="hover:bg-emerald-50/30 align-top">
+                                        <td class="py-3 px-4 font-mono font-semibold text-slate-700 whitespace-normal break-words">${escapeHtml(item.code || '-')}</td>
+                                        <td class="py-3 px-4 font-bold text-slate-900 whitespace-normal break-words leading-snug">${escapeHtml(item.name || '(Sem nome)')}</td>
+                                        <td class="py-3 px-4 text-blue-700 font-medium whitespace-normal break-words">${escapeHtml(displayBrand)}</td>
+                                        <td class="py-3 px-4 text-center font-semibold text-slate-600">${totalQty}</td>
+                                        <td class="py-3 px-4">
+                                            <input type="number" step="0.01" min="0"
+                                                data-item-price="${item.id}"
+                                                value="${Number(item.price) || 0}"
+                                                oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
+                                                onfocus="this.select()"
+                                                class="w-32 px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-bold text-slate-900">
+                                        </td>
+                                        <td class="py-3 px-4 text-right font-extrabold text-emerald-700">
+                                            <span data-price-formatted="${item.id}">${formatBRL(item.price)}</span>
+                                        </td>
+                                    </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            filterPriceCheckerDOM();
+            updateFooter();
+        };
+
+        function updateFooter() {
+            const el = document.getElementById('price-summary-footer');
+            if (!el) return;
+            const total = getAllFlatProducts().length;
+            el.textContent = `${total} produto(s) cadastrado(s) para checagem de preços`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+                error: 'bg-slate-900 text-white border-l-4 border-red-500',
+                info: 'bg-slate-900 text-white border-l-4 border-blue-500'
+            };
+            toast.className = `toast-enter pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
