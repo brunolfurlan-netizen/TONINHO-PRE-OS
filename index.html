@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>Checagem de Preços</title>
+    <title>Checagem de Preços e Cotação</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
     <style>
         body {
@@ -19,11 +19,20 @@
         @media (max-width: 767px) {
             input[type="text"],
             input[type="number"],
-            input[type="date"],
             input[type="search"],
             select {
                 font-size: 16px !important;
             }
+        }
+
+        /* Remove setinhas nativas do input number para ficar mais limpo com os botões +/- */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
         }
 
         @keyframes pulseGlow {
@@ -61,7 +70,7 @@
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
+<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden pb-24">
 
     <!-- SPLASH SCREEN -->
     <div id="splash-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center p-6 transition-all duration-500 ease-out">
@@ -88,7 +97,48 @@
     </div>
 
     <!-- Notificações (Toast) -->
-    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MODAL DE RESUMO DA COTAÇÃO -->
+    <div id="quote-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 border border-slate-200 my-auto max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">
+                        <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Resumo da Cotação</h3>
+                        <p class="text-xs text-slate-500">Revise os itens, ajuste quantidades ou copie para enviar.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeQuoteModal()" class="w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div id="quote-modal-items" class="mt-4 overflow-y-auto flex-1 space-y-2 pr-1"></div>
+
+            <div class="mt-4 pt-4 border-t border-slate-200 shrink-0 space-y-3">
+                <div class="flex items-center justify-between bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Total da Cotação</div>
+                        <div id="quote-modal-count" class="text-xs text-slate-500">0 itens</div>
+                    </div>
+                    <div id="quote-modal-total" class="text-2xl sm:text-3xl font-black text-emerald-700">R$ 0,00</div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button type="button" onclick="clearQuote()" class="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-trash-can mr-1.5"></i> Zerar Cotação
+                    </button>
+                    <button type="button" onclick="copyQuoteToClipboard()" class="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors cursor-pointer">
+                        <i class="fa-brands fa-whatsapp mr-1.5 text-base"></i> Copiar para WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL DE IMPORTAÇÃO CSV (SHARPSIS) -->
     <div id="csv-import-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
@@ -179,10 +229,10 @@
 
     <!-- CABEÇALHO -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
-                <div class="flex items-center gap-3 sm:gap-4">
-                    <div class="w-16 h-14 sm:w-24 sm:h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 p-1 shadow-inner">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 sm:w-16 sm:h-14 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 p-1 shadow-inner">
                         <img id="header-logo-img" src="logo.png" alt="Logo da Loja" class="w-full h-full object-contain">
                         <div id="header-logo-fallback" class="hidden text-center text-emerald-600">
                             <i class="fa-solid fa-tags text-xl"></i>
@@ -197,9 +247,9 @@
                             <i class="fa-solid fa-pen text-slate-400 text-xs shrink-0 pointer-events-none"></i>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1 text-xs sm:text-sm text-slate-500">
+                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5 text-xs text-slate-500">
                             <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                                <i class="fa-solid fa-tags"></i> Módulo de Checagem de Preços
+                                <i class="fa-solid fa-tags"></i> Preços & Cotação
                             </span>
                             <span id="firebase-status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                                 <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -209,10 +259,14 @@
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                    <button type="button" onclick="openCsvImportModal()" class="flex-1 lg:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer">
+                <div class="flex items-center gap-2 w-full lg:w-auto">
+                    <button type="button" onclick="openCsvImportModal()" class="flex-1 lg:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer">
                         <i class="fa-solid fa-file-csv text-base"></i>
-                        <span>Importar CSV (SharpSis)</span>
+                        <span>Importar CSV</span>
+                    </button>
+                    <button type="button" onclick="openQuoteModal()" class="flex-1 lg:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer">
+                        <i class="fa-solid fa-calculator text-base"></i>
+                        <span>Cotação (<span id="header-quote-count">0</span>)</span>
                     </button>
                 </div>
             </div>
@@ -220,67 +274,102 @@
     </header>
 
     <!-- CONTEÚDO PRINCIPAL -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
                 <div>
-                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base">
+                    <h2 class="text-base sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm">
                             <i class="fa-solid fa-dollar-sign"></i>
                         </span>
-                        Consulta e Cadastro de Preços
+                        Consulta, Preços e Cotação Rápida
                     </h2>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                        Pesquise pelo <strong>código</strong> ou pelo <strong>nome</strong> do produto. Todas as descrições aparecem completas, sem corte.
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        Pesquise por <strong>código</strong> ou <strong>nome</strong> e use <strong>+ / -</strong> para somar na cotação.
                     </p>
                 </div>
-                <button type="button" onclick="clearPriceFilters()" class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 flex items-center justify-center gap-1.5 self-start sm:self-auto cursor-pointer">
-                    <i class="fa-solid fa-rotate-left"></i>
-                    <span>Limpar Busca</span>
-                </button>
+                <div class="flex items-center gap-2 self-start sm:self-auto">
+                    <button type="button" onclick="clearPriceFilters()" class="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>Limpar Busca</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3.5">
                 <div>
-                    <label for="price-check-code" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        <i class="fa-solid fa-barcode text-blue-600 mr-1"></i> Checar por Código do Produto
+                    <label for="price-check-code" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        <i class="fa-solid fa-barcode text-blue-600 mr-1"></i> Código do Produto
                     </label>
                     <div class="relative">
                         <input type="search" id="price-check-code"
-                            oninput="filterPriceCheckerDOM()"
+                            oninput="scheduleFilter()"
                             placeholder="Digite o código ou referência..."
-                            class="w-full min-h-[46px] pl-10 pr-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono text-slate-900">
+                            class="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-mono text-slate-900">
                         <i class="fa-solid fa-barcode text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     </div>
                 </div>
 
                 <div>
-                    <label for="price-check-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                        <i class="fa-solid fa-magnifying-glass text-emerald-600 mr-1"></i> Checar por Nome do Produto
+                    <label for="price-check-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        <i class="fa-solid fa-magnifying-glass text-emerald-600 mr-1"></i> Nome do Produto ou Marca
                     </label>
                     <div class="relative">
                         <input type="search" id="price-check-name"
-                            oninput="filterPriceCheckerDOM()"
+                            oninput="scheduleFilter()"
                             placeholder="Digite o nome do produto ou marca..."
-                            class="w-full min-h-[46px] pl-10 pr-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-slate-900 font-medium">
+                            class="w-full min-h-[44px] pl-10 pr-4 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-slate-900 font-medium">
                         <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     </div>
                 </div>
             </div>
 
-            <div id="price-spotlight-box" class="mt-4 hidden"></div>
+            <div id="price-spotlight-box" class="mt-3.5 hidden"></div>
         </div>
 
-        <div id="price-checker-results"></div>
+        <!-- LISTA ÚNICA RESPONSIVA (Muito mais rápida) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <!-- Cabeçalho apenas no Desktop -->
+            <div class="hidden md:grid md:grid-cols-12 gap-3 bg-slate-100/80 border-b border-slate-200 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <div class="col-span-2">Código</div>
+                <div class="col-span-4">Descrição / Marca</div>
+                <div class="col-span-1 text-center">Est.</div>
+                <div class="col-span-2">Preço (R$)</div>
+                <div class="col-span-3 text-right">Qtd. Cotação / Subtotal</div>
+            </div>
+
+            <div id="price-checker-results" class="divide-y divide-slate-100"></div>
+
+            <div id="load-more-container" class="hidden p-4 bg-slate-50 border-t border-slate-200 text-center">
+                <button type="button" onclick="loadMoreItems()" class="min-h-[42px] px-6 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-sm font-bold text-slate-700 shadow-xs cursor-pointer">
+                    <i class="fa-solid fa-chevron-down mr-1.5"></i> Carregar mais produtos
+                </button>
+            </div>
+        </div>
+
+        <p id="price-summary-footer" class="text-center text-xs font-semibold text-slate-500 pt-1"></p>
     </main>
 
-    <!-- RODAPÉ -->
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 text-center sm:text-left">
-            <p>Checagem de Preços • Sincronizado com Firebase.</p>
-            <p id="price-summary-footer" class="font-semibold text-slate-700"></p>
+    <!-- BARRA FLUTUANTE DE COTAÇÃO -->
+    <div id="quote-floating-bar" class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md text-white border-t border-slate-700 shadow-2xl px-3 sm:px-6 py-3 transition-transform duration-200 translate-y-full">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold flex items-center gap-1.5">
+                    <span id="bar-quote-items">0 item(ns)</span> • Total da Cotação
+                </div>
+                <div id="bar-quote-total" class="text-xl sm:text-2xl font-black tracking-tight leading-tight">R$ 0,00</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="clearQuote()" class="min-h-[42px] px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer" title="Zerar cotação">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+                <button type="button" onclick="openQuoteModal()" class="min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                    <span>Ver Cotação</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                </button>
+            </div>
         </div>
-    </footer>
+    </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -301,6 +390,7 @@
         const db = getDatabase(app);
         const estoqueRef = ref(db, 'sistema_estoque_v1');
         const LOCAL_CACHE_KEY = 'estoque_toninho_precos_cache_v1';
+        const PAGE_SIZE = 80;
 
         let appState = {
             storeName: 'Estoque Toninho',
@@ -308,10 +398,43 @@
             brands: []
         };
 
+        // Cache pré-indexado para busca ultrarrápida
+        let flatProducts = [];
+        let filteredProducts = [];
+        let productById = new Map();
+        let currentRenderLimit = PAGE_SIZE;
+
+        // Estado local da cotação: Map<itemId, quantidade>
+        let quoteMap = new Map();
+
         let parsedCsvData = { headers: [], rows: [] };
         let saveDebounceTimer = null;
+        let filterDebounceTimer = null;
         let isInitialLoadDone = false;
         let isLocalWriting = false;
+
+        function rebuildProductIndex() {
+            flatProducts = [];
+            productById.clear();
+            for (let bIdx = 0; bIdx < appState.brands.length; bIdx++) {
+                const brand = appState.brands[bIdx];
+                for (let iIdx = 0; iIdx < brand.items.length; iIdx++) {
+                    const item = brand.items[iIdx];
+                    const displayBrand = item.brandName || brand.name;
+                    const entry = {
+                        brandId: brand.id,
+                        tabBrandName: brand.name,
+                        displayBrand,
+                        item,
+                        totalQty: (Number(item.sectionQty) || 0) + (Number(item.stockQty) || 0),
+                        searchCode: (item.code || '').toLowerCase(),
+                        searchText: `${item.name || ''} ${displayBrand}`.toLowerCase()
+                    };
+                    flatProducts.push(entry);
+                    productById.set(item.id, entry);
+                }
+            }
+        }
 
         function normalizeBrandsList(rawBrands) {
             const arr = Array.isArray(rawBrands) ? rawBrands : (rawBrands ? Object.values(rawBrands) : []);
@@ -341,26 +464,19 @@
             const headerImg = document.getElementById('header-logo-img');
             const headerFallback = document.getElementById('header-logo-fallback');
 
-            splashImg.onerror = function() {
-                if (!this.dataset.triedJpg) {
-                    this.dataset.triedJpg = 'true';
-                    this.src = 'logo.jpg';
+            const handleErr = (img, fallback, flex) => {
+                if (!img.dataset.triedJpg) {
+                    img.dataset.triedJpg = 'true';
+                    img.src = 'logo.jpg';
                 } else {
-                    this.classList.add('hidden');
-                    splashFallback.classList.remove('hidden');
-                    splashFallback.classList.add('flex');
+                    img.classList.add('hidden');
+                    fallback.classList.remove('hidden');
+                    if (flex) fallback.classList.add('flex');
                 }
             };
 
-            headerImg.onerror = function() {
-                if (!this.dataset.triedJpg) {
-                    this.dataset.triedJpg = 'true';
-                    this.src = 'logo.jpg';
-                } else {
-                    this.classList.add('hidden');
-                    headerFallback.classList.remove('hidden');
-                }
-            };
+            splashImg.onerror = () => handleErr(splashImg, splashFallback, true);
+            headerImg.onerror = () => handleErr(headerImg, headerFallback, false);
         }
 
         function hideSplashScreen() {
@@ -374,7 +490,7 @@
             setTimeout(() => {
                 splash.classList.add('splash-exit');
                 setTimeout(() => { splash.style.display = 'none'; }, 500);
-            }, 250);
+            }, 200);
         }
 
         function updateFirebaseStatus(state) {
@@ -382,13 +498,13 @@
             if (!el) return;
             if (state === 'connected') {
                 el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Salvo na Nuvem';
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Nuvem OK';
             } else if (state === 'saving') {
                 el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200';
                 el.innerHTML = '<i class="fa-solid fa-rotate fa-spin text-[10px]"></i> Salvando...';
             } else {
                 el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Modo Offline';
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Offline';
             }
         }
 
@@ -405,7 +521,6 @@
         function saveStateToFirebase() {
             updateFirebaseStatus('saving');
             persistCache();
-            updateFooter();
 
             clearTimeout(saveDebounceTimer);
             saveDebounceTimer = setTimeout(() => {
@@ -455,8 +570,8 @@
                         appState.brands = normalizeBrandsList(parsed.brands);
                     }
                     syncStoreNameInput();
-                    renderPriceChecker();
-                    updateFooter();
+                    rebuildProductIndex();
+                    applyFilterAndRender(true);
                     updateFirebaseStatus('offline');
                     isInitialLoadDone = true;
                     hideSplashScreen();
@@ -480,8 +595,9 @@
                 }
 
                 syncStoreNameInput();
-                renderPriceChecker();
-                updateFooter();
+                rebuildProductIndex();
+                applyFilterAndRender(true);
+                updateQuoteTotals();
                 updateFirebaseStatus('connected');
 
                 if (!isInitialLoadDone) {
@@ -516,6 +632,399 @@
         });
 
         // =========================================================================
+        // SISTEMA DE COTAÇÃO (SOMAR QUANTIDADES)
+        // =========================================================================
+        window.changeQuoteQty = function(itemId, delta) {
+            const current = quoteMap.get(itemId) || 0;
+            const next = Math.max(0, current + delta);
+            setQuoteQty(itemId, next);
+        };
+
+        window.setQuoteQty = function(itemId, rawValue) {
+            const num = Math.max(0, Math.floor(Number(rawValue) || 0));
+            if (num === 0) {
+                quoteMap.delete(itemId);
+            } else {
+                quoteMap.set(itemId, num);
+            }
+
+            // Atualiza inputs e subtotais na tela sem re-renderizar a lista inteira
+            const qtyInputs = document.querySelectorAll(`[data-quote-input="${itemId}"]`);
+            for (let i = 0; i < qtyInputs.length; i++) {
+                if (document.activeElement !== qtyInputs[i] || qtyInputs[i].value !== String(num)) {
+                    qtyInputs[i].value = num;
+                }
+            }
+
+            const entry = productById.get(itemId);
+            const subtotal = entry ? (Number(entry.item.price) || 0) * num : 0;
+            const subEls = document.querySelectorAll(`[data-quote-subtotal="${itemId}"]`);
+            for (let i = 0; i < subEls.length; i++) {
+                subEls[i].textContent = formatBRL(subtotal);
+                subEls[i].classList.toggle('text-emerald-700', num > 0);
+                subEls[i].classList.toggle('text-slate-400', num === 0);
+            }
+
+            // Destaque visual sutil na linha quando está na cotação
+            const rowEl = document.querySelector(`[data-row-id="${itemId}"]`);
+            if (rowEl) {
+                rowEl.classList.toggle('bg-emerald-50/60', num > 0);
+            }
+
+            updateQuoteTotals();
+            if (!document.getElementById('quote-modal').classList.contains('hidden')) {
+                renderQuoteModalItems();
+            }
+        };
+
+        function updateQuoteTotals() {
+            let totalUnits = 0;
+            let totalValue = 0;
+
+            quoteMap.forEach((qty, itemId) => {
+                const entry = productById.get(itemId);
+                if (!entry) return;
+                totalUnits += qty;
+                totalValue += (Number(entry.item.price) || 0) * qty;
+            });
+
+            const distinctCount = quoteMap.size;
+            document.getElementById('header-quote-count').textContent = totalUnits;
+            document.getElementById('bar-quote-items').textContent = `${distinctCount} produto(s) (${totalUnits} un.)`;
+            document.getElementById('bar-quote-total').textContent = formatBRL(totalValue);
+            document.getElementById('quote-modal-count').textContent = `${distinctCount} produto(s) • ${totalUnits} unidade(s)`;
+            document.getElementById('quote-modal-total').textContent = formatBRL(totalValue);
+
+            const bar = document.getElementById('quote-floating-bar');
+            if (totalUnits > 0) {
+                bar.classList.remove('translate-y-full');
+            } else {
+                bar.classList.add('translate-y-full');
+            }
+        }
+
+        window.clearQuote = function() {
+            quoteMap.clear();
+            applyFilterAndRender(false);
+            updateQuoteTotals();
+            renderQuoteModalItems();
+            showToast('Cotação zerada!', 'info');
+        };
+
+        window.openQuoteModal = function() {
+            renderQuoteModalItems();
+            const modal = document.getElementById('quote-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeQuoteModal = function() {
+            const modal = document.getElementById('quote-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function renderQuoteModalItems() {
+            const container = document.getElementById('quote-modal-items');
+            if (quoteMap.size === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-sm">
+                        <i class="fa-solid fa-cart-plus text-3xl mb-2 text-slate-300"></i>
+                        <p>Nenhum produto adicionado à cotação ainda.</p>
+                        <p class="text-xs mt-1">Use os botões <strong>+</strong> nos produtos para somar.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            quoteMap.forEach((qty, itemId) => {
+                const entry = productById.get(itemId);
+                if (!entry) return;
+                const { item, displayBrand } = entry;
+                const price = Number(item.price) || 0;
+                const sub = price * qty;
+                html += `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 text-sm leading-snug break-words">${escapeHtml(item.name || '(Sem nome)')}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">
+                                <span class="font-mono">${escapeHtml(item.code || '-')}</span> • ${escapeHtml(displayBrand)} • Unit: <strong>${formatBRL(price)}</strong>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                            <div class="flex items-center border border-slate-300 rounded-lg bg-white overflow-hidden">
+                                <button type="button" onclick="changeQuoteQty('${itemId}', -1)" class="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200 cursor-pointer">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <input type="number" min="0" inputmode="numeric" value="${qty}"
+                                    onchange="setQuoteQty('${itemId}', this.value)"
+                                    class="w-11 h-9 text-center font-bold text-sm text-slate-900 outline-none border-x border-slate-200">
+                                <button type="button" onclick="changeQuoteQty('${itemId}', 1)" class="w-9 h-9 flex items-center justify-center text-emerald-700 hover:bg-emerald-50 active:bg-emerald-100 cursor-pointer">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                            <div class="text-right min-w-[82px]">
+                                <div class="font-extrabold text-emerald-700 text-sm">${formatBRL(sub)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        window.copyQuoteToClipboard = function() {
+            if (quoteMap.size === 0) {
+                showToast('Adicione pelo menos 1 produto para copiar.', 'info');
+                return;
+            }
+            const store = appState.storeName || 'Orçamento';
+            let lines = [`*Cotação - ${store}*`, `Data: ${new Date().toLocaleDateString('pt-BR')}`, ''];
+            let total = 0;
+
+            quoteMap.forEach((qty, itemId) => {
+                const entry = productById.get(itemId);
+                if (!entry) return;
+                const price = Number(entry.item.price) || 0;
+                const sub = price * qty;
+                total += sub;
+                const code = entry.item.code ? `[${entry.item.code}] ` : '';
+                lines.push(`• ${qty}x ${code}${entry.item.name} — ${formatBRL(price)} un. = *${formatBRL(sub)}*`);
+            });
+
+            lines.push('', `*TOTAL: ${formatBRL(total)}*`);
+            const text = lines.join('\n');
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Cotação copiada! Só colar no WhatsApp.', 'success');
+            }).catch(() => {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            });
+        };
+
+        // =========================================================================
+        // BUSCA E RENDERIZAÇÃO OTIMIZADA (LISTA ÚNICA + PAGINAÇÃO)
+        // =========================================================================
+        function formatBRL(val) {
+            return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        window.scheduleFilter = function() {
+            clearTimeout(filterDebounceTimer);
+            filterDebounceTimer = setTimeout(() => {
+                currentRenderLimit = PAGE_SIZE;
+                applyFilterAndRender(true);
+            }, 120);
+        };
+
+        window.clearPriceFilters = function() {
+            document.getElementById('price-check-code').value = '';
+            document.getElementById('price-check-name').value = '';
+            currentRenderLimit = PAGE_SIZE;
+            applyFilterAndRender(true);
+        };
+
+        window.loadMoreItems = function() {
+            currentRenderLimit += PAGE_SIZE;
+            applyFilterAndRender(false);
+        };
+
+        window.updateProductPrice = function(brandId, itemId, rawValue) {
+            const entry = productById.get(itemId);
+            if (!entry) return;
+
+            const cleaned = String(rawValue).replace(',', '.');
+            const num = parseFloat(cleaned);
+            entry.item.price = isNaN(num) || num < 0 ? 0 : Number(num.toFixed(2));
+
+            const formatted = formatBRL(entry.item.price);
+            const els = document.querySelectorAll(`[data-price-formatted="${itemId}"]`);
+            for (let i = 0; i < els.length; i++) {
+                els[i].textContent = formatted;
+            }
+
+            // Se o item está na cotação, recalcula o subtotal e total na hora
+            const qty = quoteMap.get(itemId) || 0;
+            if (qty > 0) {
+                const subEls = document.querySelectorAll(`[data-quote-subtotal="${itemId}"]`);
+                const subFormatted = formatBRL(entry.item.price * qty);
+                for (let i = 0; i < subEls.length; i++) {
+                    subEls[i].textContent = subFormatted;
+                }
+                updateQuoteTotals();
+            }
+
+            saveStateToFirebase();
+        };
+
+        function applyFilterAndRender(resetSpotlight) {
+            const codeQuery = (document.getElementById('price-check-code')?.value || '').trim().toLowerCase();
+            const nameQuery = (document.getElementById('price-check-name')?.value || '').trim().toLowerCase();
+            const resultsContainer = document.getElementById('price-checker-results');
+            const spotlightBox = document.getElementById('price-spotlight-box');
+            const loadMoreBox = document.getElementById('load-more-container');
+
+            if (!resultsContainer) return;
+
+            if (!codeQuery && !nameQuery) {
+                filteredProducts = flatProducts;
+            } else {
+                filteredProducts = [];
+                for (let i = 0; i < flatProducts.length; i++) {
+                    const entry = flatProducts[i];
+                    if ((!codeQuery || entry.searchCode.includes(codeQuery)) &&
+                        (!nameQuery || entry.searchText.includes(nameQuery))) {
+                        filteredProducts.push(entry);
+                    }
+                }
+            }
+
+            // Destaque rápido da busca com botão + para já adicionar na cotação
+            if (resetSpotlight && spotlightBox) {
+                if ((codeQuery || nameQuery) && filteredProducts.length > 0) {
+                    const top = filteredProducts[0];
+                    const qQty = quoteMap.get(top.item.id) || 0;
+                    spotlightBox.classList.remove('hidden');
+                    spotlightBox.innerHTML = `
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1 min-w-0">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                    <i class="fa-solid fa-circle-check mr-1"></i> ${filteredProducts.length} encontrado(s) — Destaque
+                                </span>
+                                <div class="text-base sm:text-lg font-extrabold text-slate-900 break-words leading-snug">${escapeHtml(top.item.name || '(Sem nome)')}</div>
+                                <div class="text-xs text-slate-600 flex flex-wrap gap-3">
+                                    <span><strong>Cód:</strong> <span class="font-mono">${escapeHtml(top.item.code || '-')}</span></span>
+                                    <span><strong>Marca:</strong> ${escapeHtml(top.displayBrand)}</span>
+                                    <span><strong>Est:</strong> ${top.totalQty}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                                <div class="text-left sm:text-right bg-white px-3.5 py-2 rounded-xl border border-emerald-200">
+                                    <div class="text-[10px] font-bold uppercase text-slate-400">Preço</div>
+                                    <div data-price-formatted="${top.item.id}" class="text-xl font-black text-emerald-700">${formatBRL(top.item.price)}</div>
+                                </div>
+                                <div class="flex items-center bg-white border border-emerald-300 rounded-xl overflow-hidden shadow-xs">
+                                    <button type="button" onclick="changeQuoteQty('${top.item.id}', -1)" class="w-10 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer">
+                                        <i class="fa-solid fa-minus text-xs"></i>
+                                    </button>
+                                    <input type="number" min="0" inputmode="numeric" data-quote-input="${top.item.id}" value="${qQty}"
+                                        onchange="setQuoteQty('${top.item.id}', this.value)"
+                                        class="w-11 h-11 text-center font-extrabold text-slate-900 outline-none border-x border-slate-200">
+                                    <button type="button" onclick="changeQuoteQty('${top.item.id}', 1)" class="w-10 h-11 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">
+                                        <i class="fa-solid fa-plus text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else if (codeQuery || nameQuery) {
+                    spotlightBox.classList.remove('hidden');
+                    spotlightBox.innerHTML = `
+                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-sm text-amber-800 flex items-center gap-2.5">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                            <span>Nenhum produto encontrado para essa pesquisa.</span>
+                        </div>
+                    `;
+                } else {
+                    spotlightBox.classList.add('hidden');
+                    spotlightBox.innerHTML = '';
+                }
+            }
+
+            if (filteredProducts.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="p-8 text-center text-slate-400 text-sm">
+                        ${flatProducts.length === 0 ? 'Nenhum produto cadastrado. Importe um arquivo CSV do SharpSis acima.' : 'Nenhum produto corresponde à busca.'}
+                    </div>
+                `;
+                loadMoreBox.classList.add('hidden');
+                updateFooter();
+                return;
+            }
+
+            const slice = filteredProducts.slice(0, currentRenderLimit);
+            let html = '';
+
+            for (let i = 0; i < slice.length; i++) {
+                const { brandId, displayBrand, item, totalQty } = slice[i];
+                const qQty = quoteMap.get(item.id) || 0;
+                const priceVal = Number(item.price) || 0;
+                const subVal = priceVal * qQty;
+
+                html += `
+                    <div data-row-id="${item.id}" class="p-3.5 md:px-4 md:py-3 transition-colors hover:bg-slate-50/80 ${qQty > 0 ? 'bg-emerald-50/60' : ''} flex flex-col gap-2.5 md:grid md:grid-cols-12 md:gap-3 md:items-center">
+                        <!-- Código + Nome (Mobile topo / Desktop cols 1-6) -->
+                        <div class="md:col-span-2 flex items-center justify-between md:block gap-2">
+                            <span class="font-mono text-xs font-semibold bg-slate-100 md:bg-transparent text-slate-700 px-2 py-0.5 md:p-0 rounded break-all">${escapeHtml(item.code || '-')}</span>
+                            <span class="md:hidden text-xs font-semibold text-slate-500">Est: ${totalQty}</span>
+                        </div>
+
+                        <div class="md:col-span-4 min-w-0">
+                            <div class="font-bold text-slate-900 text-sm leading-snug break-words">${escapeHtml(item.name || '(Sem nome)')}</div>
+                            <div class="text-xs text-blue-700 font-semibold mt-0.5 break-words">${escapeHtml(displayBrand)}</div>
+                        </div>
+
+                        <div class="hidden md:block md:col-span-1 text-center text-sm font-semibold text-slate-600">
+                            ${totalQty}
+                        </div>
+
+                        <!-- Preço -->
+                        <div class="md:col-span-2 flex items-center gap-2">
+                            <label class="md:hidden text-xs font-semibold text-slate-500 shrink-0">Preço:</label>
+                            <div class="relative flex-1 md:flex-none">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+                                <input type="number" step="0.01" min="0" inputmode="decimal"
+                                    value="${priceVal}"
+                                    oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
+                                    onfocus="this.select()"
+                                    class="w-full md:w-28 min-h-[38px] pl-8 pr-2 py-1 bg-slate-50 md:bg-white focus:bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-bold text-sm text-slate-900">
+                            </div>
+                        </div>
+
+                        <!-- Controle de Cotação (+ / -) e Subtotal -->
+                        <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t border-slate-100 md:border-t-0">
+                            <div class="flex items-center border border-slate-300 rounded-xl bg-white overflow-hidden shadow-xs">
+                                <button type="button" onclick="changeQuoteQty('${item.id}', -1)" class="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200 cursor-pointer" aria-label="Diminuir quantidade">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <input type="number" min="0" inputmode="numeric"
+                                    data-quote-input="${item.id}"
+                                    value="${qQty}"
+                                    onchange="setQuoteQty('${item.id}', this.value)"
+                                    onfocus="this.select()"
+                                    class="w-11 h-9 text-center font-extrabold text-sm text-slate-900 outline-none border-x border-slate-200">
+                                <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="w-9 h-9 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 cursor-pointer" aria-label="Somar quantidade">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                            <div class="text-right min-w-[78px]">
+                                <div class="text-[10px] uppercase font-bold text-slate-400 md:hidden">Subtotal</div>
+                                <div data-quote-subtotal="${item.id}" class="text-sm font-extrabold ${qQty > 0 ? 'text-emerald-700' : 'text-slate-400'}">${formatBRL(subVal)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            resultsContainer.innerHTML = html;
+
+            if (filteredProducts.length > currentRenderLimit) {
+                loadMoreBox.classList.remove('hidden');
+            } else {
+                loadMoreBox.classList.add('hidden');
+            }
+            updateFooter();
+        }
+
+        function updateFooter() {
+            const el = document.getElementById('price-summary-footer');
+            if (!el) return;
+            const shown = Math.min(filteredProducts.length, currentRenderLimit);
+            el.textContent = `Exibindo ${shown} de ${filteredProducts.length} produto(s) • Total no banco: ${flatProducts.length}`;
+        }
+
+        // =========================================================================
         // IMPORTAÇÃO CSV (SHARPSIS)
         // =========================================================================
         window.openCsvImportModal = function() {
@@ -542,12 +1051,8 @@
             for (let i = 0; i < line.length; i++) {
                 const ch = line[i];
                 if (ch === '"') {
-                    if (inQuotes && line[i + 1] === '"') {
-                        current += '"';
-                        i++;
-                    } else {
-                        inQuotes = !inQuotes;
-                    }
+                    if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
                 } else if (ch === delimiter && !inQuotes) {
                     result.push(current.trim());
                     current = '';
@@ -578,9 +1083,7 @@
             const rows = dataLines.map(line => {
                 const cells = parseCsvLine(line, delimiter);
                 const obj = {};
-                headers.forEach((h, idx) => {
-                    obj[h] = cells[idx] !== undefined ? cells[idx] : '';
-                });
+                headers.forEach((h, idx) => { obj[h] = cells[idx] !== undefined ? cells[idx] : ''; });
                 return obj;
             }).filter(r => Object.values(r).some(v => String(v).trim() !== ''));
 
@@ -610,13 +1113,9 @@
 
             const reader = new FileReader();
             reader.onload = function(e) {
-                const buffer = e.target.result;
                 let text = '';
-                try {
-                    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-                } catch (_) {
-                    text = new TextDecoder('windows-1252').decode(buffer);
-                }
+                try { text = new TextDecoder('utf-8', { fatal: true }).decode(e.target.result); }
+                catch (_) { text = new TextDecoder('windows-1252').decode(e.target.result); }
 
                 parsedCsvData = parseCsvText(text);
                 if (!parsedCsvData.rows.length) {
@@ -626,7 +1125,7 @@
                     return;
                 }
 
-                summaryEl.textContent = `Arquivo "${file.name}" carregado • ${parsedCsvData.rows.length} linha(s) detectada(s).`;
+                summaryEl.textContent = `Arquivo "${file.name}" • ${parsedCsvData.rows.length} linha(s) detectada(s).`;
                 populateCsvColumnSelects(parsedCsvData.headers);
                 renderCsvPreview();
                 mappingSec.classList.remove('hidden');
@@ -653,23 +1152,16 @@
             stockSel.innerHTML = buildOptions(true);
             priceSel.innerHTML = buildOptions(true);
 
-            const nameIdx = findMatchingHeaderIndex(headers, [/descr/, /nome/, /prod/, /item/]);
-            const codeIdx = findMatchingHeaderIndex(headers, [/cod/, /cód/, /ref/, /sku/, /ean/, /bar/]);
-            const brandIdx = findMatchingHeaderIndex(headers, [/marca/, /fabr/, /grife/, /linh/]);
-            const stockIdx = findMatchingHeaderIndex(headers, [/estoq/, /saldo/, /qtd/, /quant/]);
-            const priceIdx = findMatchingHeaderIndex(headers, [/preç/, /prec/, /valor/, /venda/, /vlr/]);
-
-            nameSel.value = nameIdx !== -1 ? String(nameIdx) : '0';
-            codeSel.value = codeIdx !== -1 ? String(codeIdx) : '-1';
-            brandSel.value = brandIdx !== -1 ? String(brandIdx) : '-1';
-            stockSel.value = stockIdx !== -1 ? String(stockIdx) : '-1';
-            priceSel.value = priceIdx !== -1 ? String(priceIdx) : '-1';
+            nameSel.value = String(Math.max(0, findMatchingHeaderIndex(headers, [/descr/, /nome/, /prod/, /item/])));
+            codeSel.value = String(findMatchingHeaderIndex(headers, [/cod/, /cód/, /ref/, /sku/, /ean/, /bar/]));
+            brandSel.value = String(findMatchingHeaderIndex(headers, [/marca/, /fabr/, /grife/, /linh/]));
+            stockSel.value = String(findMatchingHeaderIndex(headers, [/estoq/, /saldo/, /qtd/, /quant/]));
+            priceSel.value = String(findMatchingHeaderIndex(headers, [/preç/, /prec/, /valor/, /venda/, /vlr/]));
         }
 
         function renderCsvPreview() {
             const box = document.getElementById('csv-preview-box');
-            const sample = parsedCsvData.rows.slice(0, 4);
-            box.innerHTML = sample.map((row, idx) => {
+            box.innerHTML = parsedCsvData.rows.slice(0, 4).map((row, idx) => {
                 const vals = parsedCsvData.headers.map(h => `${h}: ${row[h] || '-'}`).join(' | ');
                 return `<div class="text-slate-300 break-words"><span class="text-teal-400 font-bold">#${idx + 1}</span> ${escapeHtml(vals)}</div>`;
             }).join('');
@@ -679,9 +1171,7 @@
             if (raw === undefined || raw === null) return 0;
             let s = String(raw).trim().replace(/[R$\s]/g, '');
             if (!s) return 0;
-            if (s.includes(',')) {
-                s = s.replace(/\./g, '').replace(',', '.');
-            }
+            if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
             const num = parseFloat(s);
             return isNaN(num) ? 0 : num;
         }
@@ -716,7 +1206,6 @@
                 const prodCode = codeColIdx >= 0 ? String(row[headers[codeColIdx]] || '').trim() : '';
                 const rawBrand = brandColIdx >= 0 ? String(row[headers[brandColIdx]] || '').trim() : '';
                 const brandName = rawBrand || defaultBrand;
-
                 if (!prodName && !prodCode) return;
 
                 const rawStock = zeroStock ? 0 : (stockColIdx >= 0 ? Math.max(0, Math.round(parseBrazilianNumber(row[headers[stockColIdx]]))) : 0);
@@ -760,8 +1249,11 @@
             });
 
             saveStateToFirebase();
-            renderPriceChecker();
+            rebuildProductIndex();
+            currentRenderLimit = PAGE_SIZE;
+            applyFilterAndRender(true);
             closeCsvImportModal();
+
             document.getElementById('csv-file-input').value = '';
             document.getElementById('csv-mapping-section').classList.add('hidden');
             document.getElementById('csv-confirm-import-btn').disabled = true;
@@ -769,225 +1261,6 @@
 
             showToast(`CSV importado: ${importedCount} novo(s), ${updatedCount} atualizado(s)!`, 'success');
         };
-
-        // =========================================================================
-        // CHECAGEM DE PREÇOS (DESCRIÇÕES COMPLETAS SEM CORTE)
-        // =========================================================================
-        function getAllFlatProducts() {
-            const list = [];
-            appState.brands.forEach(brand => {
-                brand.items.forEach(item => {
-                    list.push({
-                        brandId: brand.id,
-                        tabBrandName: brand.name,
-                        item
-                    });
-                });
-            });
-            return list;
-        }
-
-        function formatBRL(val) {
-            return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-        }
-
-        window.clearPriceFilters = function() {
-            document.getElementById('price-check-code').value = '';
-            document.getElementById('price-check-name').value = '';
-            filterPriceCheckerDOM();
-        };
-
-        window.updateProductPrice = function(brandId, itemId, rawValue) {
-            const brand = appState.brands.find(b => b.id === brandId);
-            if (!brand) return;
-            const item = brand.items.find(i => i.id === itemId);
-            if (!item) return;
-
-            const cleaned = String(rawValue).replace(',', '.');
-            const num = parseFloat(cleaned);
-            item.price = isNaN(num) || num < 0 ? 0 : Number(num.toFixed(2));
-
-            const formatted = formatBRL(item.price);
-            const els = document.querySelectorAll(`[data-price-formatted="${itemId}"]`);
-            for (let i = 0; i < els.length; i++) {
-                els[i].textContent = formatted;
-            }
-
-            saveStateToFirebase();
-        };
-
-        window.filterPriceCheckerDOM = function() {
-            const spotlightBox = document.getElementById('price-spotlight-box');
-            if (!spotlightBox) return;
-
-            const codeQuery = (document.getElementById('price-check-code')?.value || '').trim().toLowerCase();
-            const nameQuery = (document.getElementById('price-check-name')?.value || '').trim().toLowerCase();
-
-            const allProducts = getAllFlatProducts();
-            const matchingIds = new Set();
-            let firstMatch = null;
-
-            for (let i = 0; i < allProducts.length; i++) {
-                const entry = allProducts[i];
-                const { tabBrandName, item } = entry;
-                const itemCode = (item.code || '').toLowerCase();
-                const itemName = (item.name || '').toLowerCase();
-                const itemBrand = (item.brandName || tabBrandName || '').toLowerCase();
-
-                const matchesCode = !codeQuery || itemCode.includes(codeQuery);
-                const matchesName = !nameQuery || itemName.includes(nameQuery) || itemBrand.includes(nameQuery);
-                if (matchesCode && matchesName) {
-                    matchingIds.add(item.id);
-                    if (!firstMatch) firstMatch = entry;
-                }
-            }
-
-            const rows = document.querySelectorAll('[data-price-row-id]');
-            for (let i = 0; i < rows.length; i++) {
-                const row = rows[i];
-                const id = row.getAttribute('data-price-row-id');
-                row.classList.toggle('hidden', !matchingIds.has(id));
-            }
-
-            if ((codeQuery || nameQuery) && firstMatch) {
-                const top = firstMatch;
-                const displayBrand = top.item.brandName || top.tabBrandName;
-                spotlightBox.classList.remove('hidden');
-                spotlightBox.innerHTML = `
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1 min-w-0">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                                <i class="fa-solid fa-circle-check mr-1"></i> ${matchingIds.size} ${matchingIds.size === 1 ? 'produto encontrado' : 'produtos encontrados'} — Destaque
-                            </span>
-                            <div class="text-lg font-extrabold text-slate-900 whitespace-normal break-words">${escapeHtml(top.item.name || '(Sem nome)')}</div>
-                            <div class="text-xs text-slate-600 flex flex-wrap gap-3">
-                                <span><strong>Código:</strong> <span class="font-mono">${escapeHtml(top.item.code || '-')}</span></span>
-                                <span><strong>Marca:</strong> ${escapeHtml(displayBrand)}</span>
-                                <span><strong>Qtd. Total:</strong> ${(Number(top.item.sectionQty) || 0) + (Number(top.item.stockQty) || 0)}</span>
-                            </div>
-                        </div>
-                        <div class="text-left sm:text-right bg-white px-4 py-2.5 rounded-xl border border-emerald-200 shrink-0">
-                            <div class="text-[11px] font-bold uppercase text-slate-400">Preço Atual</div>
-                            <div data-price-formatted="${top.item.id}" class="text-2xl font-black text-emerald-700">${formatBRL(top.item.price)}</div>
-                        </div>
-                    </div>
-                `;
-            } else if ((codeQuery || nameQuery) && matchingIds.size === 0) {
-                spotlightBox.classList.remove('hidden');
-                spotlightBox.innerHTML = `
-                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-800 flex items-center gap-2.5">
-                        <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
-                        <span>Nenhum produto encontrado para essa pesquisa de código/nome.</span>
-                    </div>
-                `;
-            } else {
-                spotlightBox.classList.add('hidden');
-                spotlightBox.innerHTML = '';
-            }
-        };
-
-        window.renderPriceChecker = function() {
-            const resultsContainer = document.getElementById('price-checker-results');
-            if (!resultsContainer) return;
-
-            const allProducts = getAllFlatProducts();
-            if (allProducts.length === 0) {
-                resultsContainer.innerHTML = `
-                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-sm">
-                        Nenhum produto disponível. Importe um arquivo CSV do SharpSis acima para começar.
-                    </div>
-                `;
-                filterPriceCheckerDOM();
-                updateFooter();
-                return;
-            }
-
-            resultsContainer.innerHTML = `
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <!-- VISÃO MOBILE: descrições completas em várias linhas -->
-                    <div class="block md:hidden p-3 space-y-2.5 bg-slate-50/40">
-                        ${allProducts.map(({ brandId, tabBrandName, item }) => {
-                            const displayBrand = item.brandName || tabBrandName;
-                            return `
-                            <div data-price-row-id="${item.id}" class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-slate-900 whitespace-normal break-words leading-snug">${escapeHtml(item.name || '(Sem nome)')}</div>
-                                        <div class="text-xs text-slate-500 flex flex-wrap gap-2 mt-1">
-                                            <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(item.code || 'Sem código')}</span>
-                                            <span class="text-blue-700 font-semibold whitespace-normal break-words">${escapeHtml(displayBrand)}</span>
-                                        </div>
-                                    </div>
-                                    <span data-price-formatted="${item.id}" class="text-base font-extrabold text-emerald-700 shrink-0">
-                                        ${formatBRL(item.price)}
-                                    </span>
-                                </div>
-                                <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
-                                    <label class="text-xs font-semibold text-slate-500 shrink-0">Preço (R$):</label>
-                                    <input type="number" step="0.01" min="0" inputmode="decimal"
-                                        data-item-price="${item.id}"
-                                        value="${Number(item.price) || 0}"
-                                        oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
-                                        onfocus="this.select()"
-                                        class="w-full min-h-[40px] px-3 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-bold text-slate-900">
-                                </div>
-                            </div>
-                            `;
-                        }).join('')}
-                    </div>
-
-                    <!-- VISÃO DESKTOP: descrição com quebra de linha completa -->
-                    <div class="hidden md:block overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-100/80 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
-                                    <th class="py-3.5 px-4 w-32">Código</th>
-                                    <th class="py-3.5 px-4 min-w-[280px]">Descrição Completa do Produto</th>
-                                    <th class="py-3.5 px-4 w-44">Marca</th>
-                                    <th class="py-3.5 px-4 text-center w-24">Qtd. Total</th>
-                                    <th class="py-3.5 px-4 w-40">Preço (R$)</th>
-                                    <th class="py-3.5 px-4 text-right w-36">Preço Formatado</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 text-sm">
-                                ${allProducts.map(({ brandId, tabBrandName, item }) => {
-                                    const displayBrand = item.brandName || tabBrandName;
-                                    const totalQty = (Number(item.sectionQty) || 0) + (Number(item.stockQty) || 0);
-                                    return `
-                                    <tr data-price-row-id="${item.id}" class="hover:bg-emerald-50/30 align-top">
-                                        <td class="py-3 px-4 font-mono font-semibold text-slate-700 whitespace-normal break-words">${escapeHtml(item.code || '-')}</td>
-                                        <td class="py-3 px-4 font-bold text-slate-900 whitespace-normal break-words leading-snug">${escapeHtml(item.name || '(Sem nome)')}</td>
-                                        <td class="py-3 px-4 text-blue-700 font-medium whitespace-normal break-words">${escapeHtml(displayBrand)}</td>
-                                        <td class="py-3 px-4 text-center font-semibold text-slate-600">${totalQty}</td>
-                                        <td class="py-3 px-4">
-                                            <input type="number" step="0.01" min="0"
-                                                data-item-price="${item.id}"
-                                                value="${Number(item.price) || 0}"
-                                                oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
-                                                onfocus="this.select()"
-                                                class="w-32 px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none font-bold text-slate-900">
-                                        </td>
-                                        <td class="py-3 px-4 text-right font-extrabold text-emerald-700">
-                                            <span data-price-formatted="${item.id}">${formatBRL(item.price)}</span>
-                                        </td>
-                                    </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
-            filterPriceCheckerDOM();
-            updateFooter();
-        };
-
-        function updateFooter() {
-            const el = document.getElementById('price-summary-footer');
-            if (!el) return;
-            const total = getAllFlatProducts().length;
-            el.textContent = `${total} produto(s) cadastrado(s) para checagem de preços`;
-        }
 
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
@@ -1004,7 +1277,7 @@
                 toast.style.opacity = '0';
                 toast.style.transition = 'opacity 0.25s ease';
                 setTimeout(() => toast.remove(), 250);
-            }, 2800);
+            }, 2600);
         }
 
         function escapeHtml(text) {
