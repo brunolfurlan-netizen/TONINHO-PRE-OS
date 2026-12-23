@@ -25,7 +25,6 @@
             }
         }
 
-        /* Remove setinhas nativas do input number para ficar mais limpo com os botões +/- */
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
             -webkit-appearance: none;
@@ -68,9 +67,76 @@
         .toast-enter {
             animation: slideIn 0.25s ease-out forwards;
         }
+
+        /* =========================================================
+           BOTÃO DE VOZ FLUTUANTE ANIMADO + OVERLAY MOBILE
+           ========================================================= */
+        @keyframes voiceRing {
+            0% {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+            100% {
+                transform: scale(1.55);
+                opacity: 0;
+            }
+        }
+
+        .voice-fab {
+            position: fixed;
+            right: 1rem;
+            bottom: 1.25rem;
+            z-index: 45;
+            transition: transform 0.22s ease, bottom 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .voice-fab.bar-open {
+            bottom: 5.5rem;
+        }
+
+        @media (min-width: 640px) {
+            .voice-fab {
+                right: 1.5rem;
+                bottom: 1.5rem;
+            }
+            .voice-fab.bar-open {
+                bottom: 5.75rem;
+            }
+        }
+
+        .voice-fab-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            border: 2px solid rgba(16, 185, 129, 0.55);
+            pointer-events: none;
+            animation: voiceRing 2.2s ease-out infinite;
+        }
+
+        .voice-fab.is-listening .voice-fab-ring {
+            border-color: rgba(244, 63, 94, 0.85);
+            animation-duration: 1s;
+        }
+
+        .voice-wave-bar {
+            width: 4px;
+            border-radius: 9999px;
+            background: linear-gradient(to top, #10b981, #34d399, #2dd4bf);
+            animation: waveBounce 0.9s ease-in-out infinite;
+        }
+
+        .voice-wave-bar:nth-child(2) { animation-delay: 0.12s; }
+        .voice-wave-bar:nth-child(3) { animation-delay: 0.24s; }
+        .voice-wave-bar:nth-child(4) { animation-delay: 0.36s; }
+        .voice-wave-bar:nth-child(5) { animation-delay: 0.48s; }
+
+        @keyframes waveBounce {
+            0%, 100% { height: 10px; opacity: 0.65; }
+            50% { height: 34px; opacity: 1; }
+        }
     </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden pb-24">
+<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden pb-28">
 
     <!-- SPLASH SCREEN -->
     <div id="splash-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center p-6 transition-all duration-500 ease-out">
@@ -97,7 +163,84 @@
     </div>
 
     <!-- Notificações (Toast) -->
-    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- OVERLAY DE ASSISTENTE DE VOZ (MOBILE-FIRST) -->
+    <div id="voice-overlay" class="fixed inset-0 z-[55] hidden items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5">
+        <div class="w-full max-w-md bg-slate-900 text-white rounded-3xl border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="p-5 sm:p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                            <span id="voice-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span id="voice-status-label">Assistente de Voz</span>
+                        </span>
+                        <h3 id="voice-overlay-title" class="text-xl font-extrabold text-white mt-1">Toque para falar</h3>
+                    </div>
+                    <button type="button" onclick="closeVoiceOverlay()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer" aria-label="Fechar assistente">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Ondas sonoras animadas -->
+                <div class="mt-5 py-5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col items-center justify-center gap-3">
+                    <div id="voice-wave-container" class="h-10 flex items-center justify-center gap-1.5 opacity-40 transition-opacity">
+                        <div class="voice-wave-bar"></div>
+                        <div class="voice-wave-bar"></div>
+                        <div class="voice-wave-bar"></div>
+                        <div class="voice-wave-bar"></div>
+                        <div class="voice-wave-bar"></div>
+                    </div>
+                    <p id="voice-live-transcript" class="text-sm text-center text-slate-300 px-4 min-h-[20px]">
+                        Ex: "código 669", "cimento" ou "código 669 adiciona 2"
+                    </p>
+                </div>
+
+                <!-- Controles rápidos -->
+                <div class="mt-4 flex items-center gap-2.5">
+                    <button type="button" id="voice-overlay-mic-btn" onclick="toggleVoiceCommand()"
+                        class="flex-1 min-h-[48px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all">
+                        <i id="voice-overlay-mic-icon" class="fa-solid fa-microphone text-base"></i>
+                        <span id="voice-overlay-mic-label">Falar Agora</span>
+                    </button>
+                    <button type="button" id="voice-tts-toggle-btn" onclick="toggleVoiceMute()"
+                        class="min-h-[48px] px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer" title="Ativar/Silenciar voz">
+                        <i id="voice-tts-icon" class="fa-solid fa-volume-high text-emerald-400"></i>
+                        <span id="voice-tts-label" class="hidden sm:inline">Voz On</span>
+                    </button>
+                </div>
+
+                <!-- Atalhos mobile com 1 toque -->
+                <div class="mt-4 pt-4 border-t border-slate-800">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Atalhos Rápidos</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="runVoicePreset('cotação')" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer text-left">
+                            <i class="fa-solid fa-calculator text-emerald-400"></i> Total da Cotação
+                        </button>
+                        <button type="button" onclick="runVoicePreset('limpar busca')" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer text-left">
+                            <i class="fa-solid fa-rotate-left text-sky-400"></i> Limpar Busca
+                        </button>
+                        <button type="button" onclick="runVoicePreset('abrir cotação')" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer text-left">
+                            <i class="fa-solid fa-list-check text-teal-400"></i> Abrir Cotação
+                        </button>
+                        <button type="button" onclick="runVoicePreset('copiar cotação')" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer text-left">
+                            <i class="fa-brands fa-whatsapp text-green-400"></i> Copiar WhatsApp
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTÃO FLUTUANTE ANIMADO DE VOZ (FAB) -->
+    <div id="voice-fab-wrapper" class="voice-fab">
+        <div class="voice-fab-ring"></div>
+        <button type="button" id="voice-btn" onclick="openVoiceAndListen()"
+            class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-slate-900 via-emerald-900 to-teal-700 hover:from-emerald-600 hover:to-teal-500 text-white shadow-2xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all"
+            aria-label="Comando de voz">
+            <i id="voice-btn-icon" class="fa-solid fa-microphone text-emerald-300 text-xl sm:text-2xl"></i>
+        </button>
+    </div>
 
     <!-- MODAL CADASTRAR NOVO PRODUTO (MARCA EXISTENTE OU NOVA MARCA) -->
     <div id="new-product-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
@@ -330,11 +473,6 @@
                         </div>
                     </div>
 
-<button type="button" id="voice-btn" onclick="toggleVoiceCommand()"
-    class="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer transition-colors">
-    <i id="voice-btn-icon" class="fa-solid fa-microphone text-emerald-400 text-base"></i>
-    <span id="voice-btn-label">Voz</span>
-</button>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-1.5">
                             <input type="text" id="store-name" value="Estoque Toninho"
@@ -385,10 +523,14 @@
                         Consulta, Preços e Cotação Rápida
                     </h2>
                     <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Pesquise por <strong>código</strong> ou <strong>nome</strong> e use <strong>+ / -</strong> para somar na cotação.
+                        Pesquise por <strong>código</strong>, <strong>nome</strong> ou toque no <strong>microfone</strong> para consultar por voz.
                     </p>
                 </div>
                 <div class="flex items-center gap-2 self-start sm:self-auto">
+                    <button type="button" onclick="openVoiceOverlay()" class="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
+                        <span>Painel de Voz</span>
+                    </button>
                     <button type="button" onclick="clearPriceFilters()" class="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-rotate-left"></i>
                         <span>Limpar Busca</span>
@@ -429,7 +571,6 @@
 
         <!-- LISTA ÚNICA RESPONSIVA -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <!-- Cabeçalho apenas no Desktop -->
             <div class="hidden md:grid md:grid-cols-12 gap-3 bg-slate-100/80 border-b border-slate-200 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-600">
                 <div class="col-span-2">Código</div>
                 <div class="col-span-4">Descrição / Marca</div>
@@ -498,13 +639,10 @@
             brands: []
         };
 
-        // Cache pré-indexado para busca ultrarrápida
         let flatProducts = [];
         let filteredProducts = [];
         let productById = new Map();
         let currentRenderLimit = PAGE_SIZE;
-
-        // Estado local da cotação: Map<itemId, quantidade>
         let quoteMap = new Map();
 
         let parsedCsvData = { headers: [], rows: [] };
@@ -733,7 +871,7 @@
         });
 
         // =========================================================================
-        // CADASTRO DE NOVO PRODUTO (MARCA EXISTENTE OU NOVA MARCA)
+        // CADASTRO DE NOVO PRODUTO
         // =========================================================================
         function populateExistingBrandSelect(selectedBrandId = null) {
             const select = document.getElementById('np-existing-brand');
@@ -769,7 +907,6 @@
 
         window.openNewProductModal = function() {
             const modal = document.getElementById('new-product-modal');
-
             document.getElementById('np-name').value = '';
             document.getElementById('np-code').value = '';
             document.getElementById('np-price').value = '';
@@ -804,9 +941,7 @@
         };
 
         window.handleSaveNewProduct = function(event, keepOpen = false) {
-            if (event && typeof event.preventDefault === 'function') {
-                event.preventDefault();
-            }
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
 
             const prodName = (document.getElementById('np-name').value || '').trim();
             const prodCode = (document.getElementById('np-code').value || '').trim();
@@ -861,9 +996,7 @@
 
             saveStateToFirebase();
             rebuildProductIndex();
-            if (flatProducts.length > currentRenderLimit) {
-                currentRenderLimit = flatProducts.length;
-            }
+            if (flatProducts.length > currentRenderLimit) currentRenderLimit = flatProducts.length;
             applyFilterAndRender(true);
             updateQuoteTotals();
 
@@ -885,7 +1018,7 @@
         };
 
         // =========================================================================
-        // SISTEMA DE COTAÇÃO (SOMAR QUANTIDADES)
+        // SISTEMA DE COTAÇÃO
         // =========================================================================
         window.changeQuoteQty = function(itemId, delta) {
             const current = quoteMap.get(itemId) || 0;
@@ -895,11 +1028,8 @@
 
         window.setQuoteQty = function(itemId, rawValue) {
             const num = Math.max(0, Math.floor(Number(rawValue) || 0));
-            if (num === 0) {
-                quoteMap.delete(itemId);
-            } else {
-                quoteMap.set(itemId, num);
-            }
+            if (num === 0) quoteMap.delete(itemId);
+            else quoteMap.set(itemId, num);
 
             const qtyInputs = document.querySelectorAll(`[data-quote-input="${itemId}"]`);
             for (let i = 0; i < qtyInputs.length; i++) {
@@ -918,9 +1048,7 @@
             }
 
             const rowEl = document.querySelector(`[data-row-id="${itemId}"]`);
-            if (rowEl) {
-                rowEl.classList.toggle('bg-emerald-50/60', num > 0);
-            }
+            if (rowEl) rowEl.classList.toggle('bg-emerald-50/60', num > 0);
 
             updateQuoteTotals();
             if (!document.getElementById('quote-modal').classList.contains('hidden')) {
@@ -947,10 +1075,13 @@
             document.getElementById('quote-modal-total').textContent = formatBRL(totalValue);
 
             const bar = document.getElementById('quote-floating-bar');
+            const voiceFab = document.getElementById('voice-fab-wrapper');
             if (totalUnits > 0) {
                 bar.classList.remove('translate-y-full');
+                if (voiceFab) voiceFab.classList.add('bar-open');
             } else {
                 bar.classList.add('translate-y-full');
+                if (voiceFab) voiceFab.classList.remove('bar-open');
             }
         }
 
@@ -1055,7 +1186,7 @@
         };
 
         // =========================================================================
-        // BUSCA E RENDERIZAÇÃO OTIMIZADA (LISTA ÚNICA + PAGINAÇÃO)
+        // BUSCA E RENDERIZAÇÃO
         // =========================================================================
         function formatBRL(val) {
             return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1091,17 +1222,13 @@
 
             const formatted = formatBRL(entry.item.price);
             const els = document.querySelectorAll(`[data-price-formatted="${itemId}"]`);
-            for (let i = 0; i < els.length; i++) {
-                els[i].textContent = formatted;
-            }
+            for (let i = 0; i < els.length; i++) els[i].textContent = formatted;
 
             const qty = quoteMap.get(itemId) || 0;
             if (qty > 0) {
                 const subEls = document.querySelectorAll(`[data-quote-subtotal="${itemId}"]`);
                 const subFormatted = formatBRL(entry.item.price * qty);
-                for (let i = 0; i < subEls.length; i++) {
-                    subEls[i].textContent = subFormatted;
-                }
+                for (let i = 0; i < subEls.length; i++) subEls[i].textContent = subFormatted;
                 updateQuoteTotals();
             }
 
@@ -1255,11 +1382,8 @@
 
             resultsContainer.innerHTML = html;
 
-            if (filteredProducts.length > currentRenderLimit) {
-                loadMoreBox.classList.remove('hidden');
-            } else {
-                loadMoreBox.classList.add('hidden');
-            }
+            if (filteredProducts.length > currentRenderLimit) loadMoreBox.classList.remove('hidden');
+            else loadMoreBox.classList.add('hidden');
             updateFooter();
         }
 
@@ -1540,198 +1664,313 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
-// =========================================================================
-// COMANDO DE VOZ (STT + TTS NATIVO, SEM PESO EXTRA)
-// =========================================================================
-const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
-let voiceRecognizer = null;
-let isListeningVoice = false;
-let preferredPtVoice = null;
 
-function pickNaturalPtVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
-    const ptVoices = voices.filter(v => /pt[-_]?BR/i.test(v.lang));
-    if (!ptVoices.length) return null;
+        // =========================================================================
+        // ASSISTENTE DE VOZ ANIMADO (MOBILE-FIRST + ATALHOS + AÇÕES COMPOSTAS)
+        // =========================================================================
+        const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let voiceRecognizer = null;
+        let isListeningVoice = false;
+        let isVoiceMuted = false;
+        let preferredPtVoice = null;
 
-    // Prioriza vozes neurais/naturais quando disponíveis no sistema
-    return (
-        ptVoices.find(v => /google|natural|neural|luciana|francisca|daniel|vitória|vitoria/i.test(v.name)) ||
-        ptVoices[0]
-    );
-}
-
-if ('speechSynthesis' in window) {
-    pickNaturalPtVoice();
-    window.speechSynthesis.onvoiceschanged = () => {
-        preferredPtVoice = pickNaturalPtVoice();
-    };
-}
-
-function speakPt(text) {
-    if (!('speechSynthesis' in window) || !text) return;
-    window.speechSynthesis.cancel();
-
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'pt-BR';
-    utter.rate = 1.05;
-    utter.pitch = 1.0;
-    if (!preferredPtVoice) preferredPtVoice = pickNaturalPtVoice();
-    if (preferredPtVoice) utter.voice = preferredPtVoice;
-
-    window.speechSynthesis.speak(utter);
-}
-
-function formatPriceForSpeech(value) {
-    const num = Number(value) || 0;
-    return num.toLocaleString('pt-BR', {
-        style: 'currency',
-        currency: 'BRL'
-    });
-}
-
-function setVoiceUiState(listening) {
-    isListeningVoice = listening;
-    const btn = document.getElementById('voice-btn');
-    const icon = document.getElementById('voice-btn-icon');
-    const label = document.getElementById('voice-btn-label');
-    if (!btn || !icon || !label) return;
-
-    if (listening) {
-        btn.className = 'flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer animate-pulse';
-        icon.className = 'fa-solid fa-microphone-lines text-white text-base';
-        label.textContent = 'Ouvindo...';
-    } else {
-        btn.className = 'flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer transition-colors';
-        icon.className = 'fa-solid fa-microphone text-emerald-400 text-base';
-        label.textContent = 'Voz';
-    }
-}
-
-function findProductByVoiceQuery(transcript) {
-    const clean = transcript.toLowerCase().trim();
-    const codeInput = document.getElementById('price-check-code');
-    const nameInput = document.getElementById('price-check-name');
-
-    if (clean.includes('limpar busca') || clean === 'limpar') {
-        clearPriceFilters();
-        return { spoken: 'Busca limpa.', matched: true };
-    }
-
-    if (clean.includes('cotação') || clean.includes('cotacao') || clean.includes('total')) {
-        let totalUnits = 0;
-        let totalValue = 0;
-        quoteMap.forEach((qty, itemId) => {
-            const entry = productById.get(itemId);
-            if (!entry) return;
-            totalUnits += qty;
-            totalValue += (Number(entry.item.price) || 0) * qty;
-        });
-        if (totalUnits === 0) {
-            return { spoken: 'A cotação está vazia.', matched: true };
+        function pickNaturalPtVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = window.speechSynthesis.getVoices() || [];
+            const ptVoices = voices.filter(v => /pt[-_]?BR/i.test(v.lang));
+            if (!ptVoices.length) return null;
+            return (
+                ptVoices.find(v => /google|natural|neural|luciana|francisca|daniel|vitória|vitoria/i.test(v.name)) ||
+                ptVoices[0]
+            );
         }
-        return {
-            spoken: `Cotação com ${totalUnits} unidades. Total de ${formatPriceForSpeech(totalValue)}.`,
-            matched: true
-        };
-    }
 
-    // Extrai código após "código / cod / referência" ou número isolado
-    const codeMatch = clean.match(/(?:c[oó]digo|cod|refer[eê]ncia|ref)\s*[:\-]?\s*([a-z0-9\-]+)/i);
-    const onlyDigitsMatch = !codeMatch ? clean.match(/^\d+$/) : null;
-    const extractedCode = (codeMatch?.[1] || onlyDigitsMatch?.[0] || '').toLowerCase();
-
-    if (extractedCode) {
-        if (codeInput) codeInput.value = extractedCode;
-        if (nameInput) nameInput.value = '';
-        currentRenderLimit = PAGE_SIZE;
-        applyFilterAndRender(true);
-
-        // 1) Prioriza correspondência exata de código
-        let entry = flatProducts.find(p => p.searchCode === extractedCode);
-        // 2) Fallback para código parcial
-        if (!entry) entry = flatProducts.find(p => p.searchCode.includes(extractedCode));
-
-        if (entry) {
-            const priceText = formatPriceForSpeech(entry.item.price);
-            return {
-                matched: true,
-                spoken: `Código ${entry.item.code || extractedCode}. ${entry.item.name}. Preço ${priceText}. Estoque ${entry.totalQty}.`
+        if ('speechSynthesis' in window) {
+            pickNaturalPtVoice();
+            window.speechSynthesis.onvoiceschanged = () => {
+                preferredPtVoice = pickNaturalPtVoice();
             };
         }
-        return {
-            matched: false,
-            spoken: `Não encontrei produto com código ${extractedCode}.`
+
+        function speakPt(text) {
+            if (isVoiceMuted || !('speechSynthesis' in window) || !text) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'pt-BR';
+            utter.rate = 1.05;
+            utter.pitch = 1.0;
+            if (!preferredPtVoice) preferredPtVoice = pickNaturalPtVoice();
+            if (preferredPtVoice) utter.voice = preferredPtVoice;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function formatPriceForSpeech(value) {
+            return (Number(value) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function setVoiceUiState(listening, customTranscript = null) {
+            isListeningVoice = listening;
+
+            const fabWrap = document.getElementById('voice-fab-wrapper');
+            const fabBtn = document.getElementById('voice-btn');
+            const fabIcon = document.getElementById('voice-btn-icon');
+
+            const wave = document.getElementById('voice-wave-container');
+            const statusDot = document.getElementById('voice-status-dot');
+            const statusLabel = document.getElementById('voice-status-label');
+            const title = document.getElementById('voice-overlay-title');
+            const micBtn = document.getElementById('voice-overlay-mic-btn');
+            const micIcon = document.getElementById('voice-overlay-mic-icon');
+            const micLabel = document.getElementById('voice-overlay-mic-label');
+            const liveText = document.getElementById('voice-live-transcript');
+
+            if (fabWrap) fabWrap.classList.toggle('is-listening', listening);
+
+            if (listening) {
+                if (fabBtn) {
+                    fabBtn.className = 'relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-2xl shadow-rose-900/50 border border-rose-300/60 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all';
+                }
+                if (fabIcon) fabIcon.className = 'fa-solid fa-microphone-lines text-white text-xl sm:text-2xl';
+                if (wave) wave.classList.remove('opacity-40');
+                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
+                if (statusLabel) statusLabel.textContent = 'Ouvindo agora';
+                if (title) title.textContent = 'Pode falar o comando...';
+                if (micBtn) micBtn.className = 'flex-1 min-h-[48px] rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all';
+                if (micIcon) micIcon.className = 'fa-solid fa-stop text-base';
+                if (micLabel) micLabel.textContent = 'Parar Escuta';
+            } else {
+                if (fabBtn) {
+                    fabBtn.className = 'relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-slate-900 via-emerald-900 to-teal-700 hover:from-emerald-600 hover:to-teal-500 text-white shadow-2xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all';
+                }
+                if (fabIcon) fabIcon.className = 'fa-solid fa-microphone text-emerald-300 text-xl sm:text-2xl';
+                if (wave) wave.classList.add('opacity-40');
+                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (statusLabel) statusLabel.textContent = 'Assistente de Voz';
+                if (title) title.textContent = 'Toque para falar';
+                if (micBtn) micBtn.className = 'flex-1 min-h-[48px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all';
+                if (micIcon) micIcon.className = 'fa-solid fa-microphone text-base';
+                if (micLabel) micLabel.textContent = 'Falar Agora';
+            }
+
+            if (liveText && customTranscript !== null) {
+                liveText.textContent = customTranscript;
+            }
+        }
+
+        window.openVoiceOverlay = function() {
+            const overlay = document.getElementById('voice-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
         };
-    }
 
-    // Consulta por nome ou marca
-    const term = clean.replace(/^(consultar|buscar|pre[cç]o( de)?|qual o pre[cç]o( do| da)?)\s+/i, '').trim();
-    if (codeInput) codeInput.value = '';
-    if (nameInput) nameInput.value = term;
-    currentRenderLimit = PAGE_SIZE;
-    applyFilterAndRender(true);
-
-    const matches = flatProducts.filter(p => p.searchText.includes(term));
-    if (matches.length > 0) {
-        const top = matches[0];
-        const priceText = formatPriceForSpeech(top.item.price);
-        const extra = matches.length > 1 ? ` Encontrei mais ${matches.length - 1} parecidos.` : '';
-        return {
-            matched: true,
-            spoken: `${top.item.name}. Preço ${priceText}.${extra}`
+        window.closeVoiceOverlay = function() {
+            if (isListeningVoice && voiceRecognizer) {
+                try { voiceRecognizer.stop(); } catch (_) {}
+            }
+            const overlay = document.getElementById('voice-overlay');
+            if (!overlay) return;
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
         };
-    }
 
-    return {
-        matched: false,
-        spoken: `Não encontrei ${term}.`
-    };
-}
+        window.openVoiceAndListen = function() {
+            openVoiceOverlay();
+            if (!isListeningVoice) toggleVoiceCommand();
+        };
 
-window.toggleVoiceCommand = function() {
-    if (!SpeechRecognitionAPI) {
-        showToast('Seu navegador não suporta reconhecimento de voz.', 'error');
-        return;
-    }
+        window.toggleVoiceMute = function() {
+            isVoiceMuted = !isVoiceMuted;
+            const icon = document.getElementById('voice-tts-icon');
+            const label = document.getElementById('voice-tts-label');
+            if (isVoiceMuted) {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (icon) icon.className = 'fa-solid fa-volume-xmark text-slate-400';
+                if (label) label.textContent = 'Mudo';
+                showToast('Resposta por voz silenciada.', 'info');
+            } else {
+                if (icon) icon.className = 'fa-solid fa-volume-high text-emerald-400';
+                if (label) label.textContent = 'Voz On';
+                showToast('Resposta por voz ativada.', 'success');
+            }
+        };
 
-    if (isListeningVoice && voiceRecognizer) {
-        voiceRecognizer.stop();
-        return;
-    }
+        window.runVoicePreset = function(commandText) {
+            const result = findProductByVoiceQuery(commandText);
+            setVoiceUiState(false, `"${commandText}" → ${result.spoken}`);
+            speakPt(result.spoken);
+        };
 
-    // Cancela qualquer fala anterior antes de abrir o microfone
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        function findProductByVoiceQuery(transcript) {
+            const clean = transcript.toLowerCase().trim();
+            const codeInput = document.getElementById('price-check-code');
+            const nameInput = document.getElementById('price-check-name');
 
-    voiceRecognizer = new SpeechRecognitionAPI();
-    voiceRecognizer.lang = 'pt-BR';
-    voiceRecognizer.interimResults = false;
-    voiceRecognizer.maxAlternatives = 1;
+            if (clean.includes('limpar busca') || clean === 'limpar') {
+                clearPriceFilters();
+                return { spoken: 'Busca limpa.', matched: true };
+            }
 
-    voiceRecognizer.onstart = () => setVoiceUiState(true);
+            if (clean.includes('zerar cotação') || clean.includes('zerar cotacao') || clean.includes('limpar cotação') || clean.includes('limpar cotacao')) {
+                clearQuote();
+                return { spoken: 'Cotação zerada.', matched: true };
+            }
 
-    voiceRecognizer.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || '';
-        showToast(`Você disse: "${transcript}"`, 'info');
-        const result = findProductByVoiceQuery(transcript);
-        speakPt(result.spoken);
-    };
+            if (clean.includes('abrir cotação') || clean.includes('abrir cotacao') || clean.includes('ver cotação') || clean.includes('ver cotacao')) {
+                closeVoiceOverlay();
+                openQuoteModal();
+                return { spoken: 'Abrindo cotação.', matched: true };
+            }
 
-    voiceRecognizer.onerror = (event) => {
-        const msg = event.error === 'not-allowed'
-            ? 'Permissão de microfone negada.'
-            : 'Não consegui entender o comando de voz.';
-        showToast(msg, 'error');
-    };
+            if (clean.includes('copiar cotação') || clean.includes('copiar cotacao') || clean.includes('whatsapp')) {
+                copyQuoteToClipboard();
+                return { spoken: 'Copiando cotação para o WhatsApp.', matched: true };
+            }
 
-    voiceRecognizer.onend = () => setVoiceUiState(false);
+            if (clean.includes('cotação') || clean.includes('cotacao') || clean.includes('total')) {
+                let totalUnits = 0;
+                let totalValue = 0;
+                quoteMap.forEach((qty, itemId) => {
+                    const entry = productById.get(itemId);
+                    if (!entry) return;
+                    totalUnits += qty;
+                    totalValue += (Number(entry.item.price) || 0) * qty;
+                });
+                if (totalUnits === 0) return { spoken: 'A cotação está vazia.', matched: true };
+                return {
+                    spoken: `Cotação com ${totalUnits} unidades. Total de ${formatPriceForSpeech(totalValue)}.`,
+                    matched: true
+                };
+            }
 
-    try {
-        voiceRecognizer.start();
-    } catch (_) {
-        setVoiceUiState(false);
-    }
-};
+            const addMatch = clean.match(/(?:adicion\w*|coloc\w*|som\w*|mais|\+)\s*(\d+)/i);
+            const qtyToAdd = addMatch ? Math.max(1, parseInt(addMatch[1], 10)) : 0;
+            const baseQuery = addMatch ? clean.replace(addMatch[0], '').trim() : clean;
+
+            const codeMatch = baseQuery.match(/(?:c[oó]digo|cod|refer[eê]ncia|ref)\s*[:\-]?\s*([a-z0-9\-]+)/i);
+            const onlyDigitsMatch = !codeMatch ? baseQuery.match(/^\d+$/) : null;
+            const extractedCode = (codeMatch?.[1] || onlyDigitsMatch?.[0] || '').toLowerCase();
+
+            if (extractedCode) {
+                if (codeInput) codeInput.value = extractedCode;
+                if (nameInput) nameInput.value = '';
+                currentRenderLimit = PAGE_SIZE;
+                applyFilterAndRender(true);
+
+                let entry = flatProducts.find(p => p.searchCode === extractedCode);
+                if (!entry) entry = flatProducts.find(p => p.searchCode.includes(extractedCode));
+
+                if (entry) {
+                    let addMsg = '';
+                    if (qtyToAdd > 0) {
+                        changeQuoteQty(entry.item.id, qtyToAdd);
+                        addMsg = ` Adicionei ${qtyToAdd} na cotação.`;
+                    }
+                    const priceText = formatPriceForSpeech(entry.item.price);
+                    return {
+                        matched: true,
+                        spoken: `Código ${entry.item.code || extractedCode}. ${entry.item.name}. Preço ${priceText}. Estoque ${entry.totalQty}.${addMsg}`
+                    };
+                }
+                return {
+                    matched: false,
+                    spoken: `Não encontrei produto com código ${extractedCode}.`
+                };
+            }
+
+            const term = baseQuery
+                .replace(/^(consultar|buscar|pre[cç]o( de)?|qual o pre[cç]o( do| da)?)\s+/i, '')
+                .replace(/\s+(?:e|na|no|para)\s*$/i, '')
+                .trim();
+
+            if (!term) {
+                return { matched: false, spoken: 'Não entendi o produto. Tente dizer código e número.' };
+            }
+
+            if (codeInput) codeInput.value = '';
+            if (nameInput) nameInput.value = term;
+            currentRenderLimit = PAGE_SIZE;
+            applyFilterAndRender(true);
+
+            const matches = flatProducts.filter(p => p.searchText.includes(term));
+            if (matches.length > 0) {
+                const top = matches[0];
+                let addMsg = '';
+                if (qtyToAdd > 0) {
+                    changeQuoteQty(top.item.id, qtyToAdd);
+                    addMsg = ` Adicionei ${qtyToAdd} na cotação.`;
+                }
+                const priceText = formatPriceForSpeech(top.item.price);
+                const extra = matches.length > 1 ? ` Encontrei mais ${matches.length - 1} parecidos.` : '';
+                return {
+                    matched: true,
+                    spoken: `${top.item.name}. Preço ${priceText}.${addMsg}${extra}`
+                };
+            }
+
+            return { matched: false, spoken: `Não encontrei ${term}.` };
+        }
+
+        window.toggleVoiceCommand = function() {
+            if (!SpeechRecognitionAPI) {
+                showToast('Seu navegador não suporta reconhecimento de voz.', 'error');
+                setVoiceUiState(false, 'Reconhecimento de voz não suportado neste navegador.');
+                return;
+            }
+
+            if (isListeningVoice && voiceRecognizer) {
+                voiceRecognizer.stop();
+                return;
+            }
+
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+            voiceRecognizer = new SpeechRecognitionAPI();
+            voiceRecognizer.lang = 'pt-BR';
+            voiceRecognizer.interimResults = true;
+            voiceRecognizer.maxAlternatives = 1;
+
+            voiceRecognizer.onstart = () => setVoiceUiState(true, 'Escutando... pode falar agora.');
+
+            voiceRecognizer.onresult = (event) => {
+                let finalText = '';
+                let interimText = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const chunk = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) finalText += chunk;
+                    else interimText += chunk;
+                }
+
+                if (interimText) {
+                    setVoiceUiState(true, `"${interimText}"`);
+                }
+
+                if (finalText) {
+                    showToast(`Você disse: "${finalText}"`, 'info');
+                    const result = findProductByVoiceQuery(finalText);
+                    setVoiceUiState(false, `"${finalText}" → ${result.spoken}`);
+                    speakPt(result.spoken);
+                }
+            };
+
+            voiceRecognizer.onerror = (event) => {
+                const msg = event.error === 'not-allowed'
+                    ? 'Permissão de microfone negada. Use HTTPS ou libere o microfone no navegador.'
+                    : 'Não consegui entender o comando de voz.';
+                showToast(msg, 'error');
+                setVoiceUiState(false, msg);
+            };
+
+            voiceRecognizer.onend = () => {
+                if (isListeningVoice) setVoiceUiState(false);
+            };
+
+            try {
+                voiceRecognizer.start();
+            } catch (_) {
+                setVoiceUiState(false);
+            }
+        };
     </script>
 </body>
 </html>
