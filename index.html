@@ -330,6 +330,11 @@
                         </div>
                     </div>
 
+<button type="button" id="voice-btn" onclick="toggleVoiceCommand()"
+    class="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer transition-colors">
+    <i id="voice-btn-icon" class="fa-solid fa-microphone text-emerald-400 text-base"></i>
+    <span id="voice-btn-label">Voz</span>
+</button>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-1.5">
                             <input type="text" id="store-name" value="Estoque Toninho"
@@ -1535,6 +1540,198 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
+// =========================================================================
+// COMANDO DE VOZ (STT + TTS NATIVO, SEM PESO EXTRA)
+// =========================================================================
+const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+let voiceRecognizer = null;
+let isListeningVoice = false;
+let preferredPtVoice = null;
+
+function pickNaturalPtVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const ptVoices = voices.filter(v => /pt[-_]?BR/i.test(v.lang));
+    if (!ptVoices.length) return null;
+
+    // Prioriza vozes neurais/naturais quando disponíveis no sistema
+    return (
+        ptVoices.find(v => /google|natural|neural|luciana|francisca|daniel|vitória|vitoria/i.test(v.name)) ||
+        ptVoices[0]
+    );
+}
+
+if ('speechSynthesis' in window) {
+    pickNaturalPtVoice();
+    window.speechSynthesis.onvoiceschanged = () => {
+        preferredPtVoice = pickNaturalPtVoice();
+    };
+}
+
+function speakPt(text) {
+    if (!('speechSynthesis' in window) || !text) return;
+    window.speechSynthesis.cancel();
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'pt-BR';
+    utter.rate = 1.05;
+    utter.pitch = 1.0;
+    if (!preferredPtVoice) preferredPtVoice = pickNaturalPtVoice();
+    if (preferredPtVoice) utter.voice = preferredPtVoice;
+
+    window.speechSynthesis.speak(utter);
+}
+
+function formatPriceForSpeech(value) {
+    const num = Number(value) || 0;
+    return num.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
+function setVoiceUiState(listening) {
+    isListeningVoice = listening;
+    const btn = document.getElementById('voice-btn');
+    const icon = document.getElementById('voice-btn-icon');
+    const label = document.getElementById('voice-btn-label');
+    if (!btn || !icon || !label) return;
+
+    if (listening) {
+        btn.className = 'flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer animate-pulse';
+        icon.className = 'fa-solid fa-microphone-lines text-white text-base';
+        label.textContent = 'Ouvindo...';
+    } else {
+        btn.className = 'flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold px-4 py-2 rounded-xl shadow-sm text-xs sm:text-sm cursor-pointer transition-colors';
+        icon.className = 'fa-solid fa-microphone text-emerald-400 text-base';
+        label.textContent = 'Voz';
+    }
+}
+
+function findProductByVoiceQuery(transcript) {
+    const clean = transcript.toLowerCase().trim();
+    const codeInput = document.getElementById('price-check-code');
+    const nameInput = document.getElementById('price-check-name');
+
+    if (clean.includes('limpar busca') || clean === 'limpar') {
+        clearPriceFilters();
+        return { spoken: 'Busca limpa.', matched: true };
+    }
+
+    if (clean.includes('cotação') || clean.includes('cotacao') || clean.includes('total')) {
+        let totalUnits = 0;
+        let totalValue = 0;
+        quoteMap.forEach((qty, itemId) => {
+            const entry = productById.get(itemId);
+            if (!entry) return;
+            totalUnits += qty;
+            totalValue += (Number(entry.item.price) || 0) * qty;
+        });
+        if (totalUnits === 0) {
+            return { spoken: 'A cotação está vazia.', matched: true };
+        }
+        return {
+            spoken: `Cotação com ${totalUnits} unidades. Total de ${formatPriceForSpeech(totalValue)}.`,
+            matched: true
+        };
+    }
+
+    // Extrai código após "código / cod / referência" ou número isolado
+    const codeMatch = clean.match(/(?:c[oó]digo|cod|refer[eê]ncia|ref)\s*[:\-]?\s*([a-z0-9\-]+)/i);
+    const onlyDigitsMatch = !codeMatch ? clean.match(/^\d+$/) : null;
+    const extractedCode = (codeMatch?.[1] || onlyDigitsMatch?.[0] || '').toLowerCase();
+
+    if (extractedCode) {
+        if (codeInput) codeInput.value = extractedCode;
+        if (nameInput) nameInput.value = '';
+        currentRenderLimit = PAGE_SIZE;
+        applyFilterAndRender(true);
+
+        // 1) Prioriza correspondência exata de código
+        let entry = flatProducts.find(p => p.searchCode === extractedCode);
+        // 2) Fallback para código parcial
+        if (!entry) entry = flatProducts.find(p => p.searchCode.includes(extractedCode));
+
+        if (entry) {
+            const priceText = formatPriceForSpeech(entry.item.price);
+            return {
+                matched: true,
+                spoken: `Código ${entry.item.code || extractedCode}. ${entry.item.name}. Preço ${priceText}. Estoque ${entry.totalQty}.`
+            };
+        }
+        return {
+            matched: false,
+            spoken: `Não encontrei produto com código ${extractedCode}.`
+        };
+    }
+
+    // Consulta por nome ou marca
+    const term = clean.replace(/^(consultar|buscar|pre[cç]o( de)?|qual o pre[cç]o( do| da)?)\s+/i, '').trim();
+    if (codeInput) codeInput.value = '';
+    if (nameInput) nameInput.value = term;
+    currentRenderLimit = PAGE_SIZE;
+    applyFilterAndRender(true);
+
+    const matches = flatProducts.filter(p => p.searchText.includes(term));
+    if (matches.length > 0) {
+        const top = matches[0];
+        const priceText = formatPriceForSpeech(top.item.price);
+        const extra = matches.length > 1 ? ` Encontrei mais ${matches.length - 1} parecidos.` : '';
+        return {
+            matched: true,
+            spoken: `${top.item.name}. Preço ${priceText}.${extra}`
+        };
+    }
+
+    return {
+        matched: false,
+        spoken: `Não encontrei ${term}.`
+    };
+}
+
+window.toggleVoiceCommand = function() {
+    if (!SpeechRecognitionAPI) {
+        showToast('Seu navegador não suporta reconhecimento de voz.', 'error');
+        return;
+    }
+
+    if (isListeningVoice && voiceRecognizer) {
+        voiceRecognizer.stop();
+        return;
+    }
+
+    // Cancela qualquer fala anterior antes de abrir o microfone
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+    voiceRecognizer = new SpeechRecognitionAPI();
+    voiceRecognizer.lang = 'pt-BR';
+    voiceRecognizer.interimResults = false;
+    voiceRecognizer.maxAlternatives = 1;
+
+    voiceRecognizer.onstart = () => setVoiceUiState(true);
+
+    voiceRecognizer.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        showToast(`Você disse: "${transcript}"`, 'info');
+        const result = findProductByVoiceQuery(transcript);
+        speakPt(result.spoken);
+    };
+
+    voiceRecognizer.onerror = (event) => {
+        const msg = event.error === 'not-allowed'
+            ? 'Permissão de microfone negada.'
+            : 'Não consegui entender o comando de voz.';
+        showToast(msg, 'error');
+    };
+
+    voiceRecognizer.onend = () => setVoiceUiState(false);
+
+    try {
+        voiceRecognizer.start();
+    } catch (_) {
+        setVoiceUiState(false);
+    }
+};
     </script>
 </body>
 </html>
