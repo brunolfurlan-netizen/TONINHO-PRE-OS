@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Checagem de Preços e Cotação</title>
 
+    <!-- Favicon dinâmico (logo.png com fallback para logo.jpg e SVG) -->
+    <link id="app-favicon" rel="icon" type="image/png" href="logo.png">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -31,6 +34,7 @@
             input[type="text"],
             input[type="number"],
             input[type="search"],
+            input[type="password"],
             select,
             textarea {
                 font-size: 16px !important;
@@ -116,9 +120,7 @@
             transform: scale(0.965);
         }
 
-        /* =========================================================
-           BOTÃO DE VOZ FLUTUANTE ANIMADO + OVERLAY MOBILE
-           ========================================================= */
+        /* BOTÃO DE VOZ FLUTUANTE ANIMADO */
         @keyframes voiceRing {
             0% { transform: scale(1); opacity: 0.72; }
             100% { transform: scale(1.6); opacity: 0; }
@@ -197,7 +199,47 @@
     </div>
 
     <!-- Notificações (Toast) -->
-    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-[90] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MODAL DE SENHA PARA EXCLUIR PRODUTO OU PEDIDO (SENHA: 1111) -->
+    <div id="delete-password-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[85] hidden items-center justify-center p-4">
+        <div class="modal-card-enter bg-white rounded-3xl shadow-2xl max-w-sm w-full p-5 sm:p-6 border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl shrink-0">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div>
+                    <h3 id="delete-modal-title" class="text-base font-extrabold text-slate-900">Excluir Produto</h3>
+                    <p class="text-xs text-slate-500">Digite a senha de segurança para confirmar.</p>
+                </div>
+            </div>
+
+            <div id="delete-target-info" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs text-slate-700 mb-3.5"></div>
+
+            <form onsubmit="confirmDeleteWithPassword(event)" class="space-y-3">
+                <div>
+                    <label for="delete-password-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Senha
+                    </label>
+                    <input type="password" id="delete-password-input" inputmode="numeric" autocomplete="off"
+                        placeholder="Digite a senha..."
+                        class="w-full min-h-[46px] px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-center font-mono text-lg font-bold tracking-widest text-slate-900 focus:ring-2 focus:ring-rose-500/40 focus:border-rose-500 outline-none">
+                    <p id="delete-password-error" class="hidden text-xs font-bold text-rose-600 mt-1.5">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i> Senha incorreta!
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="closeDeletePasswordModal()" class="btn-press min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="delete-confirm-btn" class="btn-press min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-md shadow-rose-600/25 cursor-pointer">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Excluir
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- OVERLAY DE ASSISTENTE DE VOZ -->
     <div id="voice-overlay" class="fixed inset-0 z-[55] hidden items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-md p-2.5 sm:p-5">
@@ -376,7 +418,7 @@
         </div>
     </div>
 
-    <!-- MODAL DE RESUMO DA COTAÇÃO (COM FRETE, CLIENTE, OBS OPCIONAIS E CHECKOUT) -->
+    <!-- MODAL DE RESUMO DA COTAÇÃO -->
     <div id="quote-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
         <div class="modal-card-enter bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 border border-slate-200/90 my-auto max-h-[92vh] flex flex-col">
             <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 shrink-0">
@@ -397,7 +439,6 @@
             <div class="overflow-y-auto flex-1 mt-4 pr-1 space-y-4">
                 <div id="quote-modal-items" class="space-y-2"></div>
 
-                <!-- Campos opcionais da cotação / pedido -->
                 <div class="bg-slate-50/90 border border-slate-200 rounded-2xl p-3.5 space-y-3">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                         <i class="fa-solid fa-clipboard-list text-emerald-600"></i> Informações Opcionais do Pedido
@@ -485,7 +526,6 @@
             </div>
 
             <div class="overflow-y-auto flex-1 mt-4 pr-1 space-y-4">
-                <!-- Resumo do valor -->
                 <div class="rounded-2xl bg-gradient-to-r from-slate-900 to-emerald-950 text-white p-4 flex items-center justify-between gap-3">
                     <div>
                         <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Total a Pagar</div>
@@ -494,7 +534,6 @@
                     <div id="checkout-total-display" class="text-2xl sm:text-3xl font-black text-emerald-300">R$ 0,00</div>
                 </div>
 
-                <!-- Cliente (sincronizado com a cotação) -->
                 <div>
                     <label for="checkout-client-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                         Cliente <span id="checkout-client-req-badge" class="text-slate-400 font-normal normal-case">(opcional)</span>
@@ -504,7 +543,6 @@
                         class="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 outline-none">
                 </div>
 
-                <!-- Formas de pagamento -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Forma de Pagamento</label>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -531,7 +569,6 @@
                     </div>
                 </div>
 
-                <!-- Seção Dinheiro / Troco -->
                 <div id="checkout-cash-section" class="hidden rounded-2xl bg-emerald-50/80 border border-emerald-200 p-3.5 space-y-3">
                     <div>
                         <label for="checkout-cash-received" class="block text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1">
@@ -550,7 +587,6 @@
                     </div>
                 </div>
 
-                <!-- Seção Bandeira do Cartão (Crédito/Débito) -->
                 <div id="checkout-card-section" class="hidden rounded-2xl bg-blue-50/70 border border-blue-200 p-3.5 space-y-2.5">
                     <label for="checkout-card-brand" class="block text-xs font-bold uppercase tracking-wider text-blue-800">
                         Bandeira do Cartão *
@@ -577,7 +613,6 @@
                     </select>
                 </div>
 
-                <!-- Aviso Fiado -->
                 <div id="checkout-fiado-section" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 flex items-start gap-2.5">
                     <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
                     <div><strong>Atenção:</strong> para pendurar (fiado), é obrigatório informar o <strong>nome do cliente</strong> no campo acima.</div>
@@ -597,7 +632,7 @@
         </div>
     </div>
 
-    <!-- MODAL PÓS-PEDIDO (PDF / TÉRMICA / WHATSAPP) -->
+    <!-- MODAL PÓS-PEDIDO -->
     <div id="order-success-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md z-[65] hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
         <div class="modal-card-enter bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border border-slate-200/90 text-center space-y-4 my-auto">
             <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-3xl shadow-lg shadow-emerald-500/30">
@@ -627,24 +662,24 @@
         </div>
     </div>
 
-    <!-- MODAL HISTÓRICO DE PEDIDOS -->
+    <!-- MODAL HISTÓRICO DE PEDIDOS (DETALHADO) -->
     <div id="orders-history-modal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
-        <div class="modal-card-enter bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-5 sm:p-6 border border-slate-200/90 my-auto max-h-[90vh] flex flex-col">
+        <div class="modal-card-enter bg-white rounded-3xl shadow-2xl max-w-3xl w-full p-5 sm:p-6 border border-slate-200/90 my-auto max-h-[92vh] flex flex-col">
             <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100 shrink-0">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-950 text-white flex items-center justify-center text-lg shrink-0 shadow-md">
                         <i class="fa-solid fa-clock-rotate-left"></i>
                     </div>
                     <div>
-                        <h3 class="text-lg font-extrabold text-slate-900">Pedidos Salvos</h3>
-                        <p class="text-xs text-slate-500">Histórico salvo no Firebase com data, hora e forma de pagamento.</p>
+                        <h3 class="text-lg font-extrabold text-slate-900">Pedidos Salvos (Detalhados)</h3>
+                        <p class="text-xs text-slate-500">Cada pedido com todos os produtos, códigos, marcas, quantidades, pagamento e ações.</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeOrdersHistoryModal()" class="btn-press w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-            <div id="orders-history-list" class="mt-4 overflow-y-auto flex-1 space-y-2.5 pr-1"></div>
+            <div id="orders-history-list" class="mt-4 overflow-y-auto flex-1 space-y-3.5 pr-1"></div>
         </div>
     </div>
 
@@ -847,23 +882,13 @@
             <div id="price-spotlight-box" class="mt-3.5 hidden"></div>
         </div>
 
-        <!-- LISTA ÚNICA RESPONSIVA -->
-        <div class="surface-card rounded-3xl overflow-hidden">
-            <div class="hidden md:grid md:grid-cols-12 gap-3 bg-gradient-to-r from-slate-100/90 to-slate-50 border-b border-slate-200 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-600">
-                <div class="col-span-2">Código</div>
-                <div class="col-span-4">Descrição / Marca</div>
-                <div class="col-span-1 text-center">Est.</div>
-                <div class="col-span-2">Preço (R$)</div>
-                <div class="col-span-3 text-right">Qtd. Cotação / Subtotal</div>
-            </div>
+        <!-- GRADE DE CARDS LIMPA (SEM EDIÇÃO DE PREÇO NA HOME) -->
+        <div id="price-checker-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
 
-            <div id="price-checker-results" class="divide-y divide-slate-100"></div>
-
-            <div id="load-more-container" class="hidden p-4 bg-slate-50/80 border-t border-slate-200 text-center">
-                <button type="button" onclick="loadMoreItems()" class="btn-press min-h-[42px] px-6 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-sm font-bold text-slate-700 shadow-xs cursor-pointer">
-                    <i class="fa-solid fa-chevron-down mr-1.5"></i> Carregar mais produtos
-                </button>
-            </div>
+        <div id="load-more-container" class="hidden pt-2 text-center">
+            <button type="button" onclick="loadMoreItems()" class="btn-press min-h-[44px] px-7 py-2.5 rounded-2xl bg-white hover:bg-slate-100 border border-slate-300 text-sm font-bold text-slate-700 shadow-sm cursor-pointer">
+                <i class="fa-solid fa-chevron-down mr-1.5"></i> Carregar mais produtos
+            </button>
         </div>
 
         <p id="price-summary-footer" class="text-center text-xs font-semibold text-slate-500 pt-1"></p>
@@ -892,7 +917,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, set, push, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+        import { getDatabase, ref, set, push, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyBSqfhOCIolYcv1cDjQ_Lkcb-wSJEBPT6c",
@@ -910,7 +935,8 @@
         const estoqueRef = ref(db, 'sistema_estoque_v1');
         const pedidosRef = ref(db, 'pedidos_finalizados_v1');
         const LOCAL_CACHE_KEY = 'estoque_toninho_precos_cache_v1';
-        const PAGE_SIZE = 80;
+        const PAGE_SIZE = 60;
+        const DELETE_PASSWORD = '1111';
 
         let appState = {
             storeName: 'Estoque Toninho',
@@ -924,16 +950,12 @@
         let currentRenderLimit = PAGE_SIZE;
         let quoteMap = new Map();
 
-        let quoteExtras = {
-            clientName: '',
-            shipping: 0,
-            notes: ''
-        };
-
+        let quoteExtras = { clientName: '', shipping: 0, notes: '' };
         let selectedPaymentMethod = 'dinheiro';
         let ordersHistory = [];
         window.lastConfirmedOrder = null;
 
+        let pendingDeleteTarget = null;
         let parsedCsvData = { headers: [], rows: [] };
         let newProductBrandMode = 'existing';
         let saveDebounceTimer = null;
@@ -989,11 +1011,25 @@
             });
         }
 
-        function setupLogosAndSplash() {
+        function setupLogosAndFavicon() {
+            const favicon = document.getElementById('app-favicon');
             const splashImg = document.getElementById('splash-logo-img');
             const splashFallback = document.getElementById('splash-logo-fallback');
             const headerImg = document.getElementById('header-logo-img');
             const headerFallback = document.getElementById('header-logo-fallback');
+
+            const probe = new Image();
+            probe.onload = () => {
+                if (favicon) { favicon.type = 'image/png'; favicon.href = 'logo.png'; }
+            };
+            probe.onerror = () => {
+                const probeJpg = new Image();
+                probeJpg.onload = () => {
+                    if (favicon) { favicon.type = 'image/jpeg'; favicon.href = 'logo.jpg'; }
+                };
+                probeJpg.src = 'logo.jpg';
+            };
+            probe.src = 'logo.png';
 
             const handleErr = (img, fallback, flex) => {
                 if (!img.dataset.triedJpg) {
@@ -1084,7 +1120,7 @@
                         updateFirebaseStatus('offline');
                         isLocalWriting = false;
                     });
-            }, 800);
+            }, 600);
         }
 
         function initFirebase() {
@@ -1170,13 +1206,128 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            setupLogosAndSplash();
+            setupLogosAndFavicon();
             document.getElementById('store-name').addEventListener('input', (e) => {
                 appState.storeName = e.target.value;
                 saveStateToFirebase();
             });
             initFirebase();
         });
+
+        // =========================================================================
+        // EXCLUIR PRODUTO OU PEDIDO COM SENHA (1111)
+        // =========================================================================
+        function openDeletePasswordModal(config) {
+            pendingDeleteTarget = config;
+            document.getElementById('delete-modal-title').textContent = config.title;
+            document.getElementById('delete-target-info').innerHTML = config.infoHtml;
+
+            const input = document.getElementById('delete-password-input');
+            const err = document.getElementById('delete-password-error');
+            const btn = document.getElementById('delete-confirm-btn');
+            input.value = '';
+            err.classList.add('hidden');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-trash-can mr-1"></i> Excluir';
+
+            const modal = document.getElementById('delete-password-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        window.requestDeleteProduct = function(brandId, itemId) {
+            const entry = productById.get(itemId);
+            if (!entry) return;
+            openDeletePasswordModal({
+                type: 'product',
+                brandId,
+                itemId,
+                title: 'Excluir Produto',
+                infoHtml: `
+                    <div class="font-bold text-slate-900">${escapeHtml(entry.item.name || '(Sem nome)')}</div>
+                    <div class="text-slate-500 mt-0.5">Cód: <span class="font-mono">${escapeHtml(entry.item.code || '-')}</span> • ${escapeHtml(entry.displayBrand)} • ${formatBRL(entry.item.price)}</div>
+                `
+            });
+        };
+
+        window.requestDeleteOrder = function(index) {
+            const order = ordersHistory[index];
+            if (!order || !order.firebaseKey) return;
+            openDeletePasswordModal({
+                type: 'order',
+                firebaseKey: order.firebaseKey,
+                orderId: order.id,
+                title: 'Excluir Pedido',
+                infoHtml: `
+                    <div class="font-bold text-slate-900 font-mono">${escapeHtml(order.id)}</div>
+                    <div class="text-slate-500 mt-0.5">${escapeHtml(order.dateStr)} às ${escapeHtml(order.timeStr)} • Total: <strong>${formatBRL(order.total)}</strong></div>
+                    ${order.clientName ? `<div class="text-slate-600 mt-0.5">Cliente: ${escapeHtml(order.clientName)}</div>` : ''}
+                `
+            });
+        };
+
+        window.closeDeletePasswordModal = function() {
+            pendingDeleteTarget = null;
+            const modal = document.getElementById('delete-password-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.confirmDeleteWithPassword = async function(event) {
+            if (event) event.preventDefault();
+            const input = document.getElementById('delete-password-input');
+            const err = document.getElementById('delete-password-error');
+            const btn = document.getElementById('delete-confirm-btn');
+
+            if ((input.value || '').trim() !== DELETE_PASSWORD) {
+                err.classList.remove('hidden');
+                input.select();
+                return;
+            }
+
+            if (!pendingDeleteTarget) return;
+
+            if (pendingDeleteTarget.type === 'order') {
+                const { firebaseKey, orderId } = pendingDeleteTarget;
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Excluindo...';
+                try {
+                    await remove(ref(db, `pedidos_finalizados_v1/${firebaseKey}`));
+                    if (window.lastConfirmedOrder && window.lastConfirmedOrder.id === orderId) {
+                        window.lastConfirmedOrder = null;
+                    }
+                    closeDeletePasswordModal();
+                    showToast(`Pedido ${orderId} excluído!`, 'success');
+                } catch (e) {
+                    console.error(e);
+                    showToast('Erro ao excluir pedido no Firebase.', 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-trash-can mr-1"></i> Excluir';
+                }
+                return;
+            }
+
+            const { brandId, itemId } = pendingDeleteTarget;
+            const entry = productById.get(itemId);
+            const brand = appState.brands.find(b => b.id === brandId) || appState.brands.find(b => b.items.some(i => i.id === itemId));
+            if (brand) {
+                brand.items = brand.items.filter(i => i.id !== itemId);
+            }
+            quoteMap.delete(itemId);
+
+            saveStateToFirebase();
+            rebuildProductIndex();
+            applyFilterAndRender(true);
+            updateQuoteTotals();
+            if (lastVoiceMatches.length > 0) {
+                lastVoiceMatches = lastVoiceMatches.filter(m => m.item.id !== itemId);
+                renderVoiceResults(lastVoiceMatches, lastVoicePrimaryId === itemId ? null : lastVoicePrimaryId);
+            }
+
+            closeDeletePasswordModal();
+            showToast(`Produto "${entry?.item?.name || ''}" excluído!`, 'success');
+        };
 
         // =========================================================================
         // CADASTRO DE NOVO PRODUTO
@@ -1234,11 +1385,8 @@
             modal.classList.add('flex');
 
             setTimeout(() => {
-                if (newProductBrandMode === 'new') {
-                    document.getElementById('np-new-brand')?.focus();
-                } else {
-                    document.getElementById('np-name')?.focus();
-                }
+                if (newProductBrandMode === 'new') document.getElementById('np-new-brand')?.focus();
+                else document.getElementById('np-name')?.focus();
             }, 50);
         };
 
@@ -1265,7 +1413,6 @@
             }
 
             let targetBrand = null;
-
             if (newProductBrandMode === 'new' || appState.brands.length === 0) {
                 const newBrandName = (document.getElementById('np-new-brand').value || '').trim();
                 if (!newBrandName) {
@@ -1273,7 +1420,6 @@
                     document.getElementById('np-new-brand').focus();
                     return;
                 }
-
                 targetBrand = appState.brands.find(b => b.name.toLowerCase() === newBrandName.toLowerCase());
                 if (!targetBrand) {
                     targetBrand = {
@@ -1326,7 +1472,7 @@
         };
 
         // =========================================================================
-        // SISTEMA DE COTAÇÃO + EXTRAS (FRETE, CLIENTE, OBS)
+        // SISTEMA DE COTAÇÃO + EXTRAS
         // =========================================================================
         function getQuoteCalculations() {
             let totalUnits = 0;
@@ -1384,32 +1530,10 @@
             if (num === 0) quoteMap.delete(itemId);
             else quoteMap.set(itemId, num);
 
-            const qtyInputs = document.querySelectorAll(`[data-quote-input="${itemId}"]`);
-            for (let i = 0; i < qtyInputs.length; i++) {
-                if (document.activeElement !== qtyInputs[i] || qtyInputs[i].value !== String(num)) {
-                    qtyInputs[i].value = num;
-                }
-            }
-
-            const entry = productById.get(itemId);
-            const subtotal = entry ? (Number(entry.item.price) || 0) * num : 0;
-            const subEls = document.querySelectorAll(`[data-quote-subtotal="${itemId}"]`);
-            for (let i = 0; i < subEls.length; i++) {
-                subEls[i].textContent = formatBRL(subtotal);
-                subEls[i].classList.toggle('text-emerald-700', num > 0);
-                subEls[i].classList.toggle('text-slate-400', num === 0);
-            }
-
-            const rowEl = document.querySelector(`[data-row-id="${itemId}"]`);
-            if (rowEl) rowEl.classList.toggle('bg-emerald-50/60', num > 0);
-
+            applyFilterAndRender(false);
             updateQuoteTotals();
-            if (lastVoiceMatches.length > 0) {
-                renderVoiceResults(lastVoiceMatches, lastVoicePrimaryId);
-            }
-            if (!document.getElementById('quote-modal').classList.contains('hidden')) {
-                renderQuoteModalItems();
-            }
+            if (lastVoiceMatches.length > 0) renderVoiceResults(lastVoiceMatches, lastVoicePrimaryId);
+            if (!document.getElementById('quote-modal').classList.contains('hidden')) renderQuoteModalItems();
         };
 
         function updateQuoteTotals() {
@@ -1450,9 +1574,7 @@
             applyFilterAndRender(false);
             updateQuoteTotals();
             renderQuoteModalItems();
-            if (lastVoiceMatches.length > 0) {
-                renderVoiceResults(lastVoiceMatches, lastVoicePrimaryId);
-            }
+            if (lastVoiceMatches.length > 0) renderVoiceResults(lastVoiceMatches, lastVoicePrimaryId);
             showToast('Cotação zerada!', 'info');
         };
 
@@ -1477,7 +1599,7 @@
                     <div class="text-center py-8 text-slate-400 text-sm">
                         <i class="fa-solid fa-cart-plus text-3xl mb-2 text-slate-300"></i>
                         <p>Nenhum produto adicionado à cotação ainda.</p>
-                        <p class="text-xs mt-1">Use os botões <strong>+</strong> nos produtos para somar.</p>
+                        <p class="text-xs mt-1">Use os botões <strong>Adicionar à Cotação</strong> nos produtos para somar.</p>
                     </div>
                 `;
                 return;
@@ -1530,12 +1652,10 @@
             let lines = [`*Cotação - ${store}*`, `Data: ${new Date().toLocaleDateString('pt-BR')}`];
             if (quoteExtras.clientName) lines.push(`Cliente: ${quoteExtras.clientName}`);
             lines.push('');
-
             calc.items.forEach(it => {
                 const code = it.code ? `[${it.code}] ` : '';
                 lines.push(`• ${it.qty}x ${code}${it.name} — ${formatBRL(it.price)} un. = *${formatBRL(it.subtotal)}*`);
             });
-
             lines.push('');
             if (calc.shipping > 0) {
                 lines.push(`Subtotal: ${formatBRL(calc.subtotal)}`);
@@ -1552,7 +1672,7 @@
         };
 
         // =========================================================================
-        // CHECKOUT, PAGAMENTOS, BANDEIRAS, FIREBASE E IMPRESSÃO (PDF / TÉRMICA / WHATSAPP)
+        // CHECKOUT, PAGAMENTOS, PEDIDOS DETALHADOS E IMPRESSÃO
         // =========================================================================
         window.openCheckoutModal = function() {
             const calc = getQuoteCalculations();
@@ -1587,10 +1707,11 @@
             selectedPaymentMethod = method;
             document.querySelectorAll('.pay-btn').forEach(btn => {
                 const isSelected = btn.dataset.payBtn === method;
+                const extraCol = btn.dataset.payBtn === 'fiado' ? ' col-span-2' : '';
                 if (isSelected) {
-                    btn.className = 'btn-press pay-btn min-h-[48px] px-3 py-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm' + (method === 'fiado' ? ' col-span-2' : '');
+                    btn.className = 'btn-press pay-btn min-h-[48px] px-3 py-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm' + extraCol;
                 } else {
-                    btn.className = 'btn-press pay-btn min-h-[48px] px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer' + (btn.dataset.payBtn === 'fiado' ? ' col-span-2' : '');
+                    btn.className = 'btn-press pay-btn min-h-[48px] px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer' + extraCol;
                 }
             });
 
@@ -1666,13 +1787,11 @@
                 document.getElementById('checkout-client-input').focus();
                 return;
             }
-
             if ((selectedPaymentMethod === 'credito' || selectedPaymentMethod === 'debito') && !cardBrand) {
                 showToast('Selecione a bandeira do cartão!', 'error');
                 document.getElementById('checkout-card-brand').focus();
                 return;
             }
-
             if (selectedPaymentMethod === 'dinheiro' && rawCash && cashReceived < calc.total) {
                 showToast('Valor recebido é menor que o total do pedido.', 'error');
                 document.getElementById('checkout-cash-received').focus();
@@ -1757,7 +1876,7 @@
             lines.push('', '*Itens:*');
             (order.items || []).forEach(it => {
                 const code = it.code ? `[${it.code}] ` : '';
-                lines.push(`• ${it.qty}x ${code}${it.name} — ${formatBRL(it.price)} = *${formatBRL(it.subtotal)}*`);
+                lines.push(`• ${it.qty}x ${code}${it.name} (${it.brand || '-'}) — ${formatBRL(it.price)} = *${formatBRL(it.subtotal)}*`);
             });
             lines.push('');
             if (order.shipping > 0) {
@@ -1775,8 +1894,7 @@
 
         window.sendOrderWhatsApp = function(order) {
             if (!order) return;
-            const text = encodeURIComponent(buildOrderText(order));
-            window.open(`https://wa.me/?text=${text}`, '_blank');
+            window.open(`https://wa.me/?text=${encodeURIComponent(buildOrderText(order))}`, '_blank');
         };
 
         window.printOrderPDF = function(order) {
@@ -1784,7 +1902,7 @@
             const rowsHtml = (order.items || []).map(it => `
                 <tr>
                     <td style="padding:8px;border-bottom:1px solid #e2e8f0;font-family:monospace;">${escapeHtml(it.code || '-')}</td>
-                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(it.name)}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>${escapeHtml(it.name)}</strong><br><span style="color:#64748b;font-size:11px;">${escapeHtml(it.brand || '-')}</span></td>
                     <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.qty}</td>
                     <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">${formatBRL(it.price)}</td>
                     <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">${formatBRL(it.subtotal)}</td>
@@ -1808,7 +1926,7 @@
                     <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:18px;">
                         <thead><tr style="background:#f1f5f9;">
                             <th style="padding:8px;text-align:left;">Cód</th>
-                            <th style="padding:8px;text-align:left;">Produto</th>
+                            <th style="padding:8px;text-align:left;">Produto / Marca</th>
                             <th style="padding:8px;text-align:center;">Qtd</th>
                             <th style="padding:8px;text-align:right;">Unit.</th>
                             <th style="padding:8px;text-align:right;">Subtotal</th>
@@ -1842,15 +1960,12 @@
             ];
             if (order.clientName) lines.push(`CLIENTE: ${order.clientName}`);
             lines.push(sep);
-            lines.push('QTD  DESCRICAO                  SUBTOTAL');
-            lines.push(sep);
             (order.items || []).forEach(it => {
-                const nameLine = `${it.qty}x ${it.code ? '[' + it.code + '] ' : ''}${it.name}`;
-                lines.push(nameLine.slice(0, 42));
+                lines.push(`${it.qty}x ${it.code ? '[' + it.code + '] ' : ''}${it.name}`.slice(0, 42));
+                if (it.brand) lines.push(`   Marca: ${it.brand}`.slice(0, 42));
                 const right = formatBRL(it.subtotal);
                 const left = `   ${it.qty} x ${formatBRL(it.price)}`;
-                const pad = Math.max(1, 42 - left.length - right.length);
-                lines.push(left + ' '.repeat(pad) + right);
+                lines.push(left + ' '.repeat(Math.max(1, 42 - left.length - right.length)) + right);
             });
             lines.push(sep);
             if (order.shipping > 0) {
@@ -1863,18 +1978,12 @@
                 lines.push(`RECEBIDO: ${formatBRL(order.cashReceived)}`);
                 lines.push(`TROCO:    ${formatBRL(order.change)}`);
             }
-            if (order.notes) {
-                lines.push(sep);
-                lines.push(`OBS: ${order.notes}`);
-            }
+            if (order.notes) lines.push(sep, `OBS: ${order.notes}`);
             lines.push(sep, '     Obrigado pela preferencia!', '', '', '');
 
             const w = window.open('', '_blank', 'width=360,height=640');
             w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Cupom ${escapeHtml(order.id)}</title>
-                <style>
-                    @page { margin: 2mm; size: 80mm auto; }
-                    body { font-family: 'Courier New', monospace; font-size: 12px; width: 44ch; margin: 0 auto; white-space: pre-wrap; color: #000; }
-                </style></head>
+                <style>@page{margin:2mm;size:80mm auto;}body{font-family:'Courier New',monospace;font-size:12px;width:44ch;margin:0 auto;white-space:pre-wrap;color:#000;}</style></head>
                 <body>${escapeHtml(lines.join('\n'))}<script>window.onload=function(){window.print();};<\/script></body></html>`);
             w.document.close();
         };
@@ -1892,12 +2001,12 @@
             modal.classList.remove('flex');
         };
 
-        window.reopenOrderActions = function(index) {
+        window.printOrderByIndex = function(index, mode) {
             const order = ordersHistory[index];
             if (!order) return;
-            window.lastConfirmedOrder = order;
-            closeOrdersHistoryModal();
-            openOrderSuccessModal(order);
+            if (mode === 'pdf') printOrderPDF(order);
+            else if (mode === 'thermal') printOrderThermal(order);
+            else if (mode === 'whatsapp') sendOrderWhatsApp(order);
         };
 
         function renderOrdersHistory() {
@@ -1906,30 +2015,69 @@
                 container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">Nenhum pedido salvo ainda.</div>`;
                 return;
             }
-            container.innerHTML = ordersHistory.map((o, idx) => `
-                <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-mono text-xs font-extrabold text-slate-900">${escapeHtml(o.id)}</span>
-                            <span class="text-xs text-slate-500">${escapeHtml(o.dateStr)} • ${escapeHtml(o.timeStr)}</span>
+            container.innerHTML = ordersHistory.map((o, idx) => {
+                const itemsHtml = (o.items || []).map(it => `
+                    <div class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0 text-xs">
+                        <div class="min-w-0">
+                            <span class="font-mono text-[11px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded mr-1">${escapeHtml(it.code || '-')}</span>
+                            <strong class="text-slate-900">${escapeHtml(it.name)}</strong>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                Marca: ${escapeHtml(it.brand || '-')} • Qtd: <strong>${it.qty}</strong> • Unit: <strong>${formatBRL(it.price)}</strong>
+                            </div>
                         </div>
-                        <div class="text-xs text-slate-600 mt-1">
-                            ${o.clientName ? `<strong>${escapeHtml(o.clientName)}</strong> • ` : ''}
-                            <span>${escapeHtml(getPaymentLabel(o))}</span>
+                        <div class="font-extrabold text-emerald-700 shrink-0">${formatBRL(it.subtotal)}</div>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-mono text-xs font-extrabold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200">${escapeHtml(o.id)}</span>
+                                    <span class="text-xs font-semibold text-slate-600">${escapeHtml(o.dateStr)} • ${escapeHtml(o.timeStr)}</span>
+                                </div>
+                                <div class="text-xs text-slate-600 mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                                    ${o.clientName ? `<span><strong>Cliente:</strong> ${escapeHtml(o.clientName)}</span>` : ''}
+                                    <span><strong>Pagamento:</strong> ${escapeHtml(getPaymentLabel(o))}</span>
+                                    ${o.shipping > 0 ? `<span><strong>Frete:</strong> ${formatBRL(o.shipping)}</span>` : ''}
+                                    ${o.paymentMethod === 'dinheiro' && o.cashReceived > 0 ? `<span><strong>Recebido:</strong> ${formatBRL(o.cashReceived)} • <strong>Troco:</strong> ${formatBRL(o.change)}</span>` : ''}
+                                </div>
+                                ${o.notes ? `<div class="text-xs text-slate-500 mt-1"><strong>Obs:</strong> ${escapeHtml(o.notes)}</div>` : ''}
+                            </div>
+                            <div class="text-left sm:text-right shrink-0">
+                                <div class="text-[10px] uppercase font-bold text-slate-400">Total</div>
+                                <div class="text-xl font-black text-emerald-700">${formatBRL(o.total)}</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl border border-slate-200/90 px-3 py-1.5">
+                            ${itemsHtml || '<div class="text-xs text-slate-400 py-2">Sem itens registrados.</div>'}
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="printOrderByIndex(${idx}, 'pdf')" class="btn-press px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                                    <i class="fa-solid fa-file-pdf text-rose-400 mr-1"></i> PDF
+                                </button>
+                                <button type="button" onclick="printOrderByIndex(${idx}, 'thermal')" class="btn-press px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+                                    <i class="fa-solid fa-receipt mr-1"></i> Térmica
+                                </button>
+                                <button type="button" onclick="printOrderByIndex(${idx}, 'whatsapp')" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                                    <i class="fa-brands fa-whatsapp mr-1"></i> WhatsApp
+                                </button>
+                            </div>
+                            <button type="button" onclick="requestDeleteOrder(${idx})" class="btn-press px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Excluir Pedido
+                            </button>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                        <span class="text-base font-black text-emerald-700">${formatBRL(o.total)}</span>
-                        <button type="button" onclick="reopenOrderActions(${idx})" class="btn-press px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer">
-                            Imprimir / Whats
-                        </button>
-                    </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         // =========================================================================
-        // BUSCA E RENDERIZAÇÃO
+        // BUSCA E RENDERIZAÇÃO (CARDS LIMPOS, SEM EDIÇÃO DE PREÇO NA HOME)
         // =========================================================================
         function formatBRL(val) {
             return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1953,29 +2101,6 @@
         window.loadMoreItems = function() {
             currentRenderLimit += PAGE_SIZE;
             applyFilterAndRender(false);
-        };
-
-        window.updateProductPrice = function(brandId, itemId, rawValue) {
-            const entry = productById.get(itemId);
-            if (!entry) return;
-
-            const cleaned = String(rawValue).replace(',', '.');
-            const num = parseFloat(cleaned);
-            entry.item.price = isNaN(num) || num < 0 ? 0 : Number(num.toFixed(2));
-
-            const formatted = formatBRL(entry.item.price);
-            const els = document.querySelectorAll(`[data-price-formatted="${itemId}"]`);
-            for (let i = 0; i < els.length; i++) els[i].textContent = formatted;
-
-            const qty = quoteMap.get(itemId) || 0;
-            if (qty > 0) {
-                const subEls = document.querySelectorAll(`[data-quote-subtotal="${itemId}"]`);
-                const subFormatted = formatBRL(entry.item.price * qty);
-                for (let i = 0; i < subEls.length; i++) subEls[i].textContent = subFormatted;
-                updateQuoteTotals();
-            }
-
-            saveStateToFirebase();
         };
 
         function applyFilterAndRender(resetSpotlight) {
@@ -2008,43 +2133,42 @@
                     spotlightBox.innerHTML = `
                         <div class="row-animate bg-gradient-to-r from-emerald-50 to-teal-50/80 border border-emerald-200/90 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                             <div class="space-y-1 min-w-0">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                                    <i class="fa-solid fa-circle-check mr-1"></i> ${filteredProducts.length} encontrado(s) — Destaque
-                                </span>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> ${filteredProducts.length} encontrado(s) — Destaque
+                                    </span>
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200">
+                                        Est: ${top.totalQty}
+                                    </span>
+                                </div>
                                 <div class="text-base sm:text-lg font-extrabold text-slate-900 break-words leading-snug">${escapeHtml(top.item.name || '(Sem nome)')}</div>
                                 <div class="text-xs text-slate-600 flex flex-wrap gap-3">
                                     <span><strong>Cód:</strong> <span class="font-mono">${escapeHtml(top.item.code || '-')}</span></span>
                                     <span><strong>Marca:</strong> ${escapeHtml(top.displayBrand)}</span>
-                                    <span><strong>Est:</strong> ${top.totalQty}</span>
                                 </div>
                             </div>
                             <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                                <div class="text-left sm:text-right bg-white px-3.5 py-2 rounded-xl border border-emerald-200 shadow-2xs">
+                                <div class="text-left sm:text-right bg-white px-4 py-2 rounded-xl border border-emerald-200 shadow-2xs">
                                     <div class="text-[10px] font-bold uppercase text-slate-400">Preço</div>
-                                    <div data-price-formatted="${top.item.id}" class="text-xl font-black text-emerald-700">${formatBRL(top.item.price)}</div>
+                                    <div class="text-xl font-black text-emerald-700">${formatBRL(top.item.price)}</div>
                                 </div>
-                                <div class="flex items-center bg-white border border-emerald-300 rounded-xl overflow-hidden shadow-xs">
-                                    <button type="button" onclick="changeQuoteQty('${top.item.id}', -1)" class="btn-press w-10 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer">
-                                        <i class="fa-solid fa-minus text-xs"></i>
+                                ${qQty > 0 ? `
+                                    <div class="flex items-center bg-white border border-emerald-300 rounded-xl overflow-hidden shadow-xs">
+                                        <button type="button" onclick="changeQuoteQty('${top.item.id}', -1)" class="btn-press w-10 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer"><i class="fa-solid fa-minus text-xs"></i></button>
+                                        <span class="px-3 font-extrabold text-emerald-700">${qQty}</span>
+                                        <button type="button" onclick="changeQuoteQty('${top.item.id}', 1)" class="btn-press w-10 h-11 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"><i class="fa-solid fa-plus text-xs"></i></button>
+                                    </div>
+                                ` : `
+                                    <button type="button" onclick="changeQuoteQty('${top.item.id}', 1)" class="btn-press min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-md cursor-pointer">
+                                        <i class="fa-solid fa-cart-plus"></i> Adicionar à Cotação
                                     </button>
-                                    <input type="number" min="0" inputmode="numeric" data-quote-input="${top.item.id}" value="${qQty}"
-                                        onchange="setQuoteQty('${top.item.id}', this.value)"
-                                        class="w-11 h-11 text-center font-extrabold text-slate-900 outline-none border-x border-slate-200">
-                                    <button type="button" onclick="changeQuoteQty('${top.item.id}', 1)" class="btn-press w-10 h-11 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">
-                                        <i class="fa-solid fa-plus text-xs"></i>
-                                    </button>
-                                </div>
+                                `}
                             </div>
                         </div>
                     `;
                 } else if (codeQuery || nameQuery) {
                     spotlightBox.classList.remove('hidden');
-                    spotlightBox.innerHTML = `
-                        <div class="row-animate bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-sm text-amber-800 flex items-center gap-2.5">
-                            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
-                            <span>Nenhum produto encontrado para essa pesquisa.</span>
-                        </div>
-                    `;
+                    spotlightBox.innerHTML = `<div class="row-animate bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-sm text-amber-800 flex items-center gap-2.5"><i class="fa-solid fa-triangle-exclamation text-amber-600"></i><span>Nenhum produto encontrado para essa pesquisa.</span></div>`;
                 } else {
                     spotlightBox.classList.add('hidden');
                     spotlightBox.innerHTML = '';
@@ -2053,7 +2177,7 @@
 
             if (filteredProducts.length === 0) {
                 resultsContainer.innerHTML = `
-                    <div class="p-8 text-center text-slate-400 text-sm">
+                    <div class="col-span-full surface-card rounded-3xl p-8 text-center text-slate-400 text-sm">
                         ${flatProducts.length === 0 ? 'Nenhum produto cadastrado. Clique em "Cadastrar" ou importe um CSV acima.' : 'Nenhum produto corresponde à busca.'}
                     </div>
                 `;
@@ -2069,56 +2193,63 @@
                 const { brandId, displayBrand, item, totalQty } = slice[i];
                 const qQty = quoteMap.get(item.id) || 0;
                 const priceVal = Number(item.price) || 0;
-                const subVal = priceVal * qQty;
-                const delayMs = Math.min(i * 18, 220);
+                const delayMs = Math.min(i * 15, 200);
+                const stockBadgeClass = totalQty > 0
+                    ? 'bg-slate-100 text-slate-700 border-slate-200'
+                    : 'bg-rose-50 text-rose-600 border-rose-200';
 
                 html += `
-                    <div data-row-id="${item.id}" style="animation-delay: ${delayMs}ms" class="row-animate p-3.5 md:px-4 md:py-3 transition-colors hover:bg-slate-50/90 ${qQty > 0 ? 'bg-emerald-50/60' : ''} flex flex-col gap-2.5 md:grid md:grid-cols-12 md:gap-3 md:items-center">
-                        <div class="md:col-span-2 flex items-center justify-between md:block gap-2">
-                            <span class="font-mono text-xs font-semibold bg-slate-100 md:bg-transparent text-slate-700 px-2 py-0.5 md:p-0 rounded break-all">${escapeHtml(item.code || '-')}</span>
-                            <span class="md:hidden text-xs font-semibold text-slate-500">Est: ${totalQty}</span>
-                        </div>
-
-                        <div class="md:col-span-4 min-w-0">
-                            <div class="font-bold text-slate-900 text-sm leading-snug break-words">${escapeHtml(item.name || '(Sem nome)')}</div>
-                            <div class="text-xs text-blue-700 font-semibold mt-0.5 break-words">${escapeHtml(displayBrand)}</div>
-                        </div>
-
-                        <div class="hidden md:block md:col-span-1 text-center text-sm font-semibold text-slate-600">
-                            ${totalQty}
-                        </div>
-
-                        <div class="md:col-span-2 flex items-center gap-2">
-                            <label class="md:hidden text-xs font-semibold text-slate-500 shrink-0">Preço:</label>
-                            <div class="relative flex-1 md:flex-none">
-                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
-                                <input type="number" step="0.01" min="0" inputmode="decimal"
-                                    value="${priceVal}"
-                                    oninput="updateProductPrice('${brandId}', '${item.id}', this.value)"
-                                    onfocus="this.select()"
-                                    class="w-full md:w-28 min-h-[38px] pl-8 pr-2 py-1 bg-slate-50 md:bg-white focus:bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 outline-none font-bold text-sm text-slate-900 transition-all">
+                    <div style="animation-delay: ${delayMs}ms" class="row-animate surface-card rounded-2xl p-4 flex flex-col justify-between gap-3.5 ${qQty > 0 ? 'ring-2 ring-emerald-500/60 bg-emerald-50/35' : ''}">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-mono text-xs font-bold bg-slate-900 text-white px-2.5 py-0.5 rounded-lg">
+                                        ${escapeHtml(item.code || 'SEM CÓD')}
+                                    </span>
+                                    <span class="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-lg">
+                                        ${escapeHtml(displayBrand)}
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${stockBadgeClass}" title="Quantidade em estoque">
+                                        Est: ${totalQty}
+                                    </span>
+                                    <button type="button" onclick="requestDeleteProduct('${brandId}', '${item.id}')"
+                                        class="btn-press w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                                        title="Excluir produto (requer senha)">
+                                        <i class="fa-solid fa-trash-can text-xs"></i>
+                                    </button>
+                                </div>
                             </div>
+
+                            <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug mt-2.5 break-words">
+                                ${escapeHtml(item.name || '(Sem nome)')}
+                            </h3>
                         </div>
 
-                        <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t border-slate-100 md:border-t-0">
-                            <div class="flex items-center border border-slate-300 rounded-xl bg-white overflow-hidden shadow-2xs">
-                                <button type="button" onclick="changeQuoteQty('${item.id}', -1)" class="btn-press w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200 cursor-pointer" aria-label="Diminuir quantidade">
-                                    <i class="fa-solid fa-minus text-xs"></i>
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Preço</div>
+                                <div class="text-xl sm:text-2xl font-black text-emerald-700 leading-none mt-0.5">${formatBRL(priceVal)}</div>
+                            </div>
+
+                            ${qQty > 0 ? `
+                                <div class="flex items-center bg-white border border-emerald-300 rounded-xl overflow-hidden shadow-xs shrink-0">
+                                    <button type="button" onclick="changeQuoteQty('${item.id}', -1)" class="btn-press w-9 h-10 flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="Diminuir">
+                                        <i class="fa-solid fa-minus text-xs"></i>
+                                    </button>
+                                    <span class="px-2.5 text-sm font-extrabold text-emerald-700">${qQty}</span>
+                                    <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="btn-press w-9 h-10 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer" aria-label="Aumentar">
+                                        <i class="fa-solid fa-plus text-xs"></i>
+                                    </button>
+                                </div>
+                            ` : `
+                                <button type="button" onclick="changeQuoteQty('${item.id}', 1)"
+                                    class="btn-press min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0">
+                                    <i class="fa-solid fa-cart-plus"></i>
+                                    <span>Adicionar à Cotação</span>
                                 </button>
-                                <input type="number" min="0" inputmode="numeric"
-                                    data-quote-input="${item.id}"
-                                    value="${qQty}"
-                                    onchange="setQuoteQty('${item.id}', this.value)"
-                                    onfocus="this.select()"
-                                    class="w-11 h-9 text-center font-extrabold text-sm text-slate-900 outline-none border-x border-slate-200">
-                                <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="btn-press w-9 h-9 flex items-center justify-center bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 cursor-pointer" aria-label="Somar quantidade">
-                                    <i class="fa-solid fa-plus text-xs"></i>
-                                </button>
-                            </div>
-                            <div class="text-right min-w-[78px]">
-                                <div class="text-[10px] uppercase font-bold text-slate-400 md:hidden">Subtotal</div>
-                                <div data-quote-subtotal="${item.id}" class="text-sm font-extrabold ${qQty > 0 ? 'text-emerald-700' : 'text-slate-400'}">${formatBRL(subVal)}</div>
-                            </div>
+                            `}
                         </div>
                     </div>
                 `;
@@ -2423,17 +2554,12 @@
             const voices = window.speechSynthesis.getVoices() || [];
             const ptVoices = voices.filter(v => /pt[-_]?BR/i.test(v.lang));
             if (!ptVoices.length) return null;
-            return (
-                ptVoices.find(v => /google|natural|neural|luciana|francisca|daniel|vitória|vitoria/i.test(v.name)) ||
-                ptVoices[0]
-            );
+            return ptVoices.find(v => /google|natural|neural|luciana|francisca|daniel|vitória|vitoria/i.test(v.name)) || ptVoices[0];
         }
 
         if ('speechSynthesis' in window) {
             pickNaturalPtVoice();
-            window.speechSynthesis.onvoiceschanged = () => {
-                preferredPtVoice = pickNaturalPtVoice();
-            };
+            window.speechSynthesis.onvoiceschanged = () => { preferredPtVoice = pickNaturalPtVoice(); };
         }
 
         function speakPt(text) {
@@ -2457,7 +2583,6 @@
             const list = document.getElementById('voice-results-list');
             const countEl = document.getElementById('voice-results-count');
             const badgeEl = document.getElementById('voice-quote-badge');
-
             if (!section || !list) return;
 
             let totalUnits = 0;
@@ -2471,16 +2596,12 @@
             }
 
             section.classList.remove('hidden');
-            if (countEl) {
-                countEl.textContent = `${matches.length} produto(s) encontrado(s) e semelhantes`;
-            }
+            if (countEl) countEl.textContent = `${matches.length} produto(s) encontrado(s) e semelhantes`;
 
-            const topSlice = matches.slice(0, 8);
-            list.innerHTML = topSlice.map((entry, idx) => {
+            list.innerHTML = matches.slice(0, 8).map((entry, idx) => {
                 const { item, displayBrand, totalQty } = entry;
                 const qQty = quoteMap.get(item.id) || 0;
                 const isPrimary = primaryId ? item.id === primaryId : idx === 0;
-
                 return `
                     <div class="row-animate rounded-2xl border ${isPrimary ? 'border-emerald-400/70 bg-emerald-950/45' : 'border-slate-800 bg-slate-950/70'} p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
@@ -2490,26 +2611,18 @@
                                 <span class="text-[11px] text-teal-300 font-semibold">${escapeHtml(displayBrand)}</span>
                             </div>
                             <div class="text-sm font-bold text-white leading-snug mt-1 break-words">${escapeHtml(item.name || '(Sem nome)')}</div>
-                            <div class="text-xs text-slate-400 mt-0.5">
-                                Preço: <strong class="text-emerald-300">${formatBRL(item.price)}</strong> • Est: ${totalQty}
-                            </div>
+                            <div class="text-xs text-slate-400 mt-0.5">Preço: <strong class="text-emerald-300">${formatBRL(item.price)}</strong> • Est: ${totalQty}</div>
                         </div>
-
                         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                             ${qQty > 0 ? `
                                 <div class="flex items-center bg-slate-900 border border-emerald-500/50 rounded-xl overflow-hidden">
-                                    <button type="button" onclick="changeQuoteQty('${item.id}', -1)" class="btn-press w-8 h-9 flex items-center justify-center text-slate-200 hover:bg-slate-800 cursor-pointer" aria-label="Diminuir">
-                                        <i class="fa-solid fa-minus text-xs"></i>
-                                    </button>
+                                    <button type="button" onclick="changeQuoteQty('${item.id}', -1)" class="btn-press w-8 h-9 flex items-center justify-center text-slate-200 hover:bg-slate-800 cursor-pointer"><i class="fa-solid fa-minus text-xs"></i></button>
                                     <span class="px-2.5 text-xs font-extrabold text-emerald-300">${qQty}</span>
-                                    <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="btn-press w-8 h-9 flex items-center justify-center bg-emerald-500 text-slate-950 hover:bg-emerald-400 cursor-pointer" aria-label="Aumentar">
-                                        <i class="fa-solid fa-plus text-xs"></i>
-                                    </button>
+                                    <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="btn-press w-8 h-9 flex items-center justify-center bg-emerald-500 text-slate-950 hover:bg-emerald-400 cursor-pointer"><i class="fa-solid fa-plus text-xs"></i></button>
                                 </div>
                             ` : `
                                 <button type="button" onclick="changeQuoteQty('${item.id}', 1)" class="btn-press min-h-[38px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
-                                    <i class="fa-solid fa-cart-plus"></i>
-                                    <span>Adicionar à Cotação</span>
+                                    <i class="fa-solid fa-cart-plus"></i><span>Adicionar à Cotação</span>
                                 </button>
                             `}
                         </div>
@@ -2520,11 +2633,9 @@
 
         function setVoiceUiState(listening, customTranscript = null) {
             isListeningVoice = listening;
-
             const fabWrap = document.getElementById('voice-fab-wrapper');
             const fabBtn = document.getElementById('voice-btn');
             const fabIcon = document.getElementById('voice-btn-icon');
-
             const wave = document.getElementById('voice-wave-container');
             const statusDot = document.getElementById('voice-status-dot');
             const statusLabel = document.getElementById('voice-status-label');
@@ -2535,11 +2646,8 @@
             const liveText = document.getElementById('voice-live-transcript');
 
             if (fabWrap) fabWrap.classList.toggle('is-listening', listening);
-
             if (listening) {
-                if (fabBtn) {
-                    fabBtn.className = 'btn-press relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-2xl shadow-rose-900/50 border border-rose-300/60 flex flex-col items-center justify-center cursor-pointer';
-                }
+                if (fabBtn) fabBtn.className = 'btn-press relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-2xl shadow-rose-900/50 border border-rose-300/60 flex flex-col items-center justify-center cursor-pointer';
                 if (fabIcon) fabIcon.className = 'fa-solid fa-microphone-lines text-white text-xl sm:text-2xl';
                 if (wave) wave.classList.remove('opacity-40');
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping';
@@ -2549,9 +2657,7 @@
                 if (micIcon) micIcon.className = 'fa-solid fa-stop text-base';
                 if (micLabel) micLabel.textContent = 'Parar Escuta';
             } else {
-                if (fabBtn) {
-                    fabBtn.className = 'btn-press relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-slate-900 via-emerald-900 to-teal-700 hover:from-emerald-600 hover:to-teal-500 text-white shadow-2xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center justify-center cursor-pointer';
-                }
+                if (fabBtn) fabBtn.className = 'btn-press relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-slate-900 via-emerald-900 to-teal-700 hover:from-emerald-600 hover:to-teal-500 text-white shadow-2xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center justify-center cursor-pointer';
                 if (fabIcon) fabIcon.className = 'fa-solid fa-microphone text-emerald-300 text-xl sm:text-2xl';
                 if (wave) wave.classList.add('opacity-40');
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
@@ -2561,10 +2667,7 @@
                 if (micIcon) micIcon.className = 'fa-solid fa-microphone text-base';
                 if (micLabel) micLabel.textContent = 'Falar Agora';
             }
-
-            if (liveText && customTranscript !== null) {
-                liveText.textContent = customTranscript;
-            }
+            if (liveText && customTranscript !== null) liveText.textContent = customTranscript;
         }
 
         window.openVoiceOverlay = function() {
@@ -2576,9 +2679,7 @@
         };
 
         window.closeVoiceOverlay = function() {
-            if (isListeningVoice && voiceRecognizer) {
-                try { voiceRecognizer.stop(); } catch (_) {}
-            }
+            if (isListeningVoice && voiceRecognizer) { try { voiceRecognizer.stop(); } catch (_) {} }
             const overlay = document.getElementById('voice-overlay');
             if (!overlay) return;
             overlay.classList.add('hidden');
@@ -2624,30 +2725,23 @@
                 renderVoiceResults([], null);
                 return { spoken: 'Busca limpa.', matched: true };
             }
-
             if (clean.includes('zerar cotação') || clean.includes('zerar cotacao') || clean.includes('limpar cotação') || clean.includes('limpar cotacao')) {
                 clearQuote();
                 return { spoken: 'Cotação zerada.', matched: true };
             }
-
             if (clean.includes('abrir cotação') || clean.includes('abrir cotacao') || clean.includes('ver cotação') || clean.includes('ver cotacao')) {
                 closeVoiceOverlay();
                 openQuoteModal();
                 return { spoken: 'Abrindo cotação.', matched: true };
             }
-
             if (clean.includes('copiar cotação') || clean.includes('copiar cotacao') || clean.includes('whatsapp')) {
                 copyQuoteToClipboard();
                 return { spoken: 'Copiando cotação para o WhatsApp.', matched: true };
             }
-
             if (clean.includes('cotação') || clean.includes('cotacao') || clean.includes('total')) {
                 const calc = getQuoteCalculations();
                 if (calc.totalUnits === 0) return { spoken: 'A cotação está vazia.', matched: true };
-                return {
-                    spoken: `Cotação com ${calc.totalUnits} unidades. Total de ${formatPriceForSpeech(calc.total)}.`,
-                    matched: true
-                };
+                return { spoken: `Cotação com ${calc.totalUnits} unidades. Total de ${formatPriceForSpeech(calc.total)}.`, matched: true };
             }
 
             const addMatch = clean.match(/(?:adicion\w*|coloc\w*|som\w*|mais|\+)\s*(\d+)/i);
@@ -2681,33 +2775,17 @@
                     renderVoiceResults(lastVoiceMatches, entry.item.id);
 
                     let addMsg = '';
-                    if (qtyToAdd > 0) {
-                        changeQuoteQty(entry.item.id, qtyToAdd);
-                        addMsg = ` Adicionei ${qtyToAdd} na cotação.`;
-                    }
-                    const priceText = formatPriceForSpeech(entry.item.price);
-                    return {
-                        matched: true,
-                        spoken: `Código ${entry.item.code || extractedCode}. ${entry.item.name}. Preço ${priceText}. Estoque ${entry.totalQty}.${addMsg}`
-                    };
+                    if (qtyToAdd > 0) { changeQuoteQty(entry.item.id, qtyToAdd); addMsg = ` Adicionei ${qtyToAdd} na cotação.`; }
+                    return { matched: true, spoken: `Código ${entry.item.code || extractedCode}. ${entry.item.name}. Preço ${formatPriceForSpeech(entry.item.price)}. Estoque ${entry.totalQty}.${addMsg}` };
                 }
                 lastVoiceMatches = [];
                 lastVoicePrimaryId = null;
                 renderVoiceResults([], null);
-                return {
-                    matched: false,
-                    spoken: `Não encontrei produto com código ${extractedCode}.`
-                };
+                return { matched: false, spoken: `Não encontrei produto com código ${extractedCode}.` };
             }
 
-            const term = baseQuery
-                .replace(/^(consultar|buscar|pre[cç]o( de)?|qual o pre[cç]o( do| da)?)\s+/i, '')
-                .replace(/\s+(?:e|na|no|para)\s*$/i, '')
-                .trim();
-
-            if (!term) {
-                return { matched: false, spoken: 'Não entendi o produto. Tente dizer código e número.' };
-            }
+            const term = baseQuery.replace(/^(consultar|buscar|pre[cç]o( de)?|qual o pre[cç]o( do| da)?)\s+/i, '').replace(/\s+(?:e|na|no|para)\s*$/i, '').trim();
+            if (!term) return { matched: false, spoken: 'Não entendi o produto. Tente dizer código e número.' };
 
             if (codeInput) codeInput.value = '';
             if (nameInput) nameInput.value = term;
@@ -2716,9 +2794,7 @@
 
             const tokens = term.split(/\s+/).filter(Boolean);
             const matches = flatProducts.filter(p => p.searchText.includes(term));
-            const similar = matches.length > 0
-                ? matches
-                : flatProducts.filter(p => tokens.some(t => t.length >= 2 && p.searchText.includes(t)));
+            const similar = matches.length > 0 ? matches : flatProducts.filter(p => tokens.some(t => t.length >= 2 && p.searchText.includes(t)));
 
             if (similar.length > 0) {
                 const top = similar[0];
@@ -2727,16 +2803,9 @@
                 renderVoiceResults(similar, top.item.id);
 
                 let addMsg = '';
-                if (qtyToAdd > 0) {
-                    changeQuoteQty(top.item.id, qtyToAdd);
-                    addMsg = ` Adicionei ${qtyToAdd} na cotação.`;
-                }
-                const priceText = formatPriceForSpeech(top.item.price);
+                if (qtyToAdd > 0) { changeQuoteQty(top.item.id, qtyToAdd); addMsg = ` Adicionei ${qtyToAdd} na cotação.`; }
                 const extra = similar.length > 1 ? ` Encontrei mais ${similar.length - 1} semelhantes.` : '';
-                return {
-                    matched: true,
-                    spoken: `${top.item.name}. Preço ${priceText}.${addMsg}${extra}`
-                };
+                return { matched: true, spoken: `${top.item.name}. Preço ${formatPriceForSpeech(top.item.price)}.${addMsg}${extra}` };
             }
 
             lastVoiceMatches = [];
@@ -2751,12 +2820,7 @@
                 setVoiceUiState(false, 'Reconhecimento de voz não suportado neste navegador.');
                 return;
             }
-
-            if (isListeningVoice && voiceRecognizer) {
-                voiceRecognizer.stop();
-                return;
-            }
-
+            if (isListeningVoice && voiceRecognizer) { voiceRecognizer.stop(); return; }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
             voiceRecognizer = new SpeechRecognitionAPI();
@@ -2765,7 +2829,6 @@
             voiceRecognizer.maxAlternatives = 1;
 
             voiceRecognizer.onstart = () => setVoiceUiState(true, 'Escutando... pode falar agora.');
-
             voiceRecognizer.onresult = (event) => {
                 let finalText = '';
                 let interimText = '';
@@ -2774,11 +2837,7 @@
                     if (event.results[i].isFinal) finalText += chunk;
                     else interimText += chunk;
                 }
-
-                if (interimText) {
-                    setVoiceUiState(true, `"${interimText}"`);
-                }
-
+                if (interimText) setVoiceUiState(true, `"${interimText}"`);
                 if (finalText) {
                     showToast(`Você disse: "${finalText}"`, 'info');
                     const result = findProductByVoiceQuery(finalText);
@@ -2786,24 +2845,13 @@
                     speakPt(result.spoken);
                 }
             };
-
             voiceRecognizer.onerror = (event) => {
-                const msg = event.error === 'not-allowed'
-                    ? 'Permissão de microfone negada. Use HTTPS ou libere o microfone no navegador.'
-                    : 'Não consegui entender o comando de voz.';
+                const msg = event.error === 'not-allowed' ? 'Permissão de microfone negada. Use HTTPS ou libere o microfone no navegador.' : 'Não consegui entender o comando de voz.';
                 showToast(msg, 'error');
                 setVoiceUiState(false, msg);
             };
-
-            voiceRecognizer.onend = () => {
-                if (isListeningVoice) setVoiceUiState(false);
-            };
-
-            try {
-                voiceRecognizer.start();
-            } catch (_) {
-                setVoiceUiState(false);
-            }
+            voiceRecognizer.onend = () => { if (isListeningVoice) setVoiceUiState(false); };
+            try { voiceRecognizer.start(); } catch (_) { setVoiceUiState(false); }
         };
     </script>
 </body>
